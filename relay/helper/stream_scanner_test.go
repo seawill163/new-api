@@ -724,28 +724,3 @@ func TestSetEventStreamHeadersBoundsStreamWritesByBudget(t *testing.T) {
 	assert.False(t, recorder.deadlines[0].Before(before.Add(streamWriteTimeout+450*time.Second)))
 	assert.Contains(t, recorder.Body.String(), "data: AAAA")
 }
-
-func TestCopyCodexSSEHeaders_MeteringPrefix(t *testing.T) {
-	recorder := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(recorder)
-	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
-
-	resp := &http.Response{
-		Header: http.Header{
-			"X-Reasoning-Included":            {"true"},
-			"Msh-Usage-Cache-Write-Tokens-5m": {"768"},
-			"Msh-Usage-Cache-Write-Tokens-1h": {"0"},
-			"X-Unrelated-Upstream-Header":     {"hidden"},
-			"Content-Length":                  {"123"},
-		},
-	}
-
-	copyCodexSSEHeaders(c, resp)
-
-	h := recorder.Result().Header
-	assert.Equal(t, "true", h.Get("X-Reasoning-Included"))
-	assert.Equal(t, "768", h.Get("Msh-Usage-Cache-Write-Tokens-5m"))
-	assert.Equal(t, "0", h.Get("Msh-Usage-Cache-Write-Tokens-1h"))
-	assert.Empty(t, h.Get("X-Unrelated-Upstream-Header"))
-	assert.Empty(t, h.Get("Content-Length"))
-}

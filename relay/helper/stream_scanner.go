@@ -55,13 +55,6 @@ func NewStreamScanner(reader io.Reader, maxBytes ...int) *bufio.Scanner {
 	return scanner
 }
 
-// mshUsageHeaderPrefix matches upstream custom metering headers such as
-// msh-usage-cache-write-tokens-5m / -1h. They are forwarded on the stream path
-// the same way the non-streaming path copies upstream headers, so tiered
-// cache write counts stay inspectable to the caller without enumerating each
-// header name here.
-const mshUsageHeaderPrefix = "msh-usage-"
-
 func copyCodexSSEHeaders(c *gin.Context, resp *http.Response) {
 	if c == nil || c.Writer == nil || resp == nil {
 		return
@@ -69,21 +62,6 @@ func copyCodexSSEHeaders(c *gin.Context, resp *http.Response) {
 	// codex
 	for _, name := range []string{"X-Reasoning-Included", "X-Codex-Turn-State"} {
 		values := resp.Header.Values(name)
-		if !service.ShouldCopyUpstreamHeader(c, name, values) {
-			continue
-		}
-		for _, value := range values {
-			if value != "" {
-				c.Writer.Header().Add(name, value)
-			}
-		}
-	}
-	// Forward upstream custom metering headers by prefix instead of a fixed
-	// per-header allowlist.
-	for name, values := range resp.Header {
-		if !strings.HasPrefix(strings.ToLower(name), mshUsageHeaderPrefix) {
-			continue
-		}
 		if !service.ShouldCopyUpstreamHeader(c, name, values) {
 			continue
 		}
@@ -206,9 +184,6 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 			}
 
 			wg.Wait()
-			if info.Timeline != nil {
-				info.Timeline.MarkUpstreamDone()
-			}
 		})
 	}
 	// Ensure gin.Context is not returned to Gin's pool while any stream goroutine can still use it.

@@ -292,14 +292,14 @@ func Register(c *gin.Context) {
 	affCode := user.AffCode // this code is the inviter's code, not the user's own code
 	inviterId, _ := model.GetUserIdByAffCode(affCode)
 	cleanUser := model.User{
-		Username:    user.Username,
-		Password:    user.Password,
-		DisplayName: displayName,
-		Email:       user.Email,
-		InviterId:   inviterId,
-		Role:        common.RoleCommonUser, // 站内角色：普通用户；管理员角色仅后台创建
-		AccountType: common.AccountTypeNone,
-		Group:       "default",
+		Username:     user.Username,
+		Password:     user.Password,
+		DisplayName:  displayName,
+		Email:        user.Email,
+		InviterId:    inviterId,
+		Role:         common.RoleCommonUser, // 站内角色：普通用户；管理员角色仅后台创建
+		AccountType:  common.AccountTypeNone,
+		Group:        "default",
 	}
 	if err := cleanUser.Insert(inviterId); err != nil {
 		if errors.Is(err, model.ErrEmailAlreadyTaken) {
@@ -674,10 +674,10 @@ func GetUserModels(c *gin.Context) {
 		}
 	}
 	modelsList := service.GetGroupsEnabledModels(groupsToQuery)
-	// 绑定用户分组的非管理员：列表按分组授权收口（与 Distribute 校验一致）。
-	var scopeUser model.User
-	if scopeErr := model.DB.Select("id", "role", "user_group_id").Where("id = ?", id).First(&scopeUser).Error; scopeErr == nil &&
-		scopeUser.Role < common.RoleAdminUser && scopeUser.UserGroupId != nil && *scopeUser.UserGroupId > 0 {
+	// 对客账户：列表也按模型分组授权收口（与 Distribute 校验一致）
+	var accountType int
+	_ = model.DB.Model(&model.User{}).Select("account_type").Where("id = ?", id).Scan(&accountType)
+	if common.IsCustomerAccountType(accountType) {
 		allowed, accessErr := model.ListAuthorizedModelNames(id)
 		if accessErr != nil {
 			common.ApiError(c, accessErr)
