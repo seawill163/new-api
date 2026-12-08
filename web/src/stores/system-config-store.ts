@@ -49,9 +49,10 @@ export interface SystemConfig {
 
 export const DEFAULT_CURRENCY_CONFIG: CurrencyConfig = {
   displayInCurrency: true,
-  quotaDisplayType: 'USD',
+  // 浩丰对客默认人民币展示
+  quotaDisplayType: 'CNY',
   quotaPerUnit: 500000,
-  usdExchangeRate: 1,
+  usdExchangeRate: 7.3,
   customCurrencySymbol: '¤',
   customCurrencyExchangeRate: 1,
 }

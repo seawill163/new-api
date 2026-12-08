@@ -19,17 +19,18 @@ func (a *outlookAuth) Start(_ *smtp.ServerInfo) (string, []byte, error) {
 }
 
 func (a *outlookAuth) Next(fromServer []byte, more bool) ([]byte, error) {
-	if more {
-		switch string(fromServer) {
-		case "Username:":
-			return []byte(a.username), nil
-		case "Password:":
-			return []byte(a.password), nil
-		default:
-			return nil, errors.New("unknown fromServer")
-		}
+	if !more {
+		return nil, nil
 	}
-	return nil, nil
+	challenge := normalizeSMTPLoginChallenge(fromServer)
+	switch {
+	case isSMTPLoginUsernameChallenge(challenge):
+		return []byte(a.username), nil
+	case isSMTPLoginPasswordChallenge(challenge):
+		return []byte(a.password), nil
+	default:
+		return nil, errors.New("unknown fromServer")
+	}
 }
 
 func isOutlookServer(server string) bool {

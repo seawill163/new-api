@@ -16,228 +16,200 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { CherryStudio } from '@lobehub/icons'
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, BookOpen } from 'lucide-react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@/components/ui/button'
+import { CopyButton } from '@/components/copy-button'
+import { useApiInfo } from '@/features/dashboard/hooks/use-status-data'
 import { useStatus } from '@/hooks/use-status'
-
-import { HeroTerminalDemo } from '../hero-terminal-demo'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 interface HeroProps {
-  className?: string
   isAuthenticated?: boolean
 }
 
-// Stylized three-dots indicator representing "More"
-const MoreIcon = () => (
-  <svg
-    className='text-muted-foreground/60 group-hover:text-foreground size-6 shrink-0 transition-colors'
-    viewBox='0 0 24 24'
-    fill='none'
-    xmlns='http://www.w3.org/2000/svg'
-  >
-    <circle cx='6' cy='12' r='2' fill='currentColor' />
-    <circle cx='12' cy='12' r='2' fill='currentColor' />
-    <circle cx='18' cy='12' r='2' fill='currentColor' />
-  </svg>
-)
+const metrics = [
+  { value: '4', label: '核心模态' },
+  { value: '官方', label: '参数透传' },
+  { value: '统一', label: '鉴权计量' },
+  { value: '全链路', label: '调用可观测' },
+] as const
 
-export function Hero(props: HeroProps) {
+const capabilities = [
+  '对话',
+  '图像',
+  '视频',
+  '语音',
+  '密钥与额度',
+  '异步任务',
+] as const
+
+export function Hero({ isAuthenticated }: HeroProps) {
   const { t } = useTranslation()
   const { status } = useStatus()
-  const docsUrl =
-    (status?.docs_link as string | undefined) || 'https://docs.newapi.pro'
+  const { items: apiInfoItems } = useApiInfo()
+  const brand =
+    useSystemConfigStore((s) => s.config.systemName)?.trim() || '浩丰智能'
+  const primaryTo = isAuthenticated ? '/dashboard' : '/sign-in'
+  const primaryLabel = isAuthenticated ? '进入控制台' : '登录控制台'
 
-  const renderDocsButton = () => {
-    const isExternal = docsUrl.startsWith('http')
-    if (isExternal) {
-      return (
-        <Button
-          variant='outline'
-          className='group border-border/50 hover:border-border hover:bg-muted/50 inline-flex h-11 items-center gap-1.5 rounded-lg px-5 text-sm font-medium'
-          render={
-            <a href={docsUrl} target='_blank' rel='noopener noreferrer' />
-          }
-        >
-          <BookOpen className='text-muted-foreground/80 group-hover:text-foreground size-4 transition-colors duration-200' />
-          <span>{t('Docs')}</span>
-        </Button>
-      )
-    }
-    return (
-      <Button
-        variant='outline'
-        className='group border-border/50 hover:border-border hover:bg-muted/50 inline-flex h-11 items-center gap-1.5 rounded-lg px-5 text-sm font-medium'
-        render={<Link to={docsUrl} />}
-      >
-        <BookOpen className='text-muted-foreground/80 group-hover:text-foreground size-4 transition-colors duration-200' />
-        <span>{t('Docs')}</span>
-      </Button>
-    )
-  }
+  const apiBaseUrl = useMemo(() => {
+    const fromInfo = apiInfoItems.find((item) => item.url?.trim())?.url?.trim()
+    if (fromInfo) return fromInfo
+    const serverAddress =
+      (typeof status?.server_address === 'string' &&
+        status.server_address.trim()) ||
+      ''
+    const isLegacyLocal =
+      !serverAddress ||
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:3000)?\/?$/i.test(serverAddress)
+    if (serverAddress && !isLegacyLocal) return serverAddress
+    if (typeof window !== 'undefined') return window.location.origin
+    return ''
+  }, [apiInfoItems, status?.server_address])
+
+  const docsUrl =
+    typeof status?.docs_link === 'string' ? status.docs_link.trim() : ''
 
   return (
-    <section className='relative z-10 overflow-hidden px-6 pt-24 pb-16 md:pt-32 md:pb-24 lg:pt-36 lg:pb-28'>
-      {/* Radial gradient background */}
-      <div
-        aria-hidden
-        className='pointer-events-none absolute inset-0 -z-10 opacity-25 dark:opacity-[0.12]'
-        style={{
-          background: [
-            'radial-gradient(ellipse 60% 50% at 20% 20%, oklch(0.72 0.18 250 / 80%) 0%, transparent 70%)',
-            'radial-gradient(ellipse 50% 40% at 80% 15%, oklch(0.65 0.15 200 / 60%) 0%, transparent 70%)',
-            'radial-gradient(ellipse 40% 35% at 40% 80%, oklch(0.70 0.12 280 / 40%) 0%, transparent 70%)',
-          ].join(', '),
-        }}
-      />
-      {/* Grid pattern */}
-      <div
-        aria-hidden
-        className='absolute inset-0 -z-10 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_30%,black_20%,transparent_100%)] bg-[size:4rem_4rem] opacity-[0.08]'
-      />
+    <section className='relative isolate overflow-hidden px-6 pt-28 pb-16 md:px-10 md:pt-32 md:pb-24'>
+      <div aria-hidden className='pointer-events-none absolute inset-0 -z-10'>
+        <div className='absolute inset-0 bg-[color:var(--hf-bg)]' />
+        <div
+          className='hf-glow-drift absolute -top-24 left-[-10%] h-[28rem] w-[28rem] rounded-full blur-[100px]'
+          style={{ background: 'var(--hf-glow-a)' }}
+        />
+        <div
+          className='hf-glow-drift absolute top-10 right-[-8%] h-[32rem] w-[32rem] rounded-full blur-[110px]'
+          style={{
+            background: 'var(--hf-glow-b)',
+            animationDelay: '-6s',
+          }}
+        />
+        <div
+          className='absolute top-1/3 left-1/2 h-[22rem] w-[40rem] -translate-x-1/2 rounded-full blur-[120px]'
+          style={{ background: 'var(--hf-glow-c)' }}
+        />
+        <div
+          className='absolute inset-0 opacity-[0.45]'
+          style={{
+            backgroundImage:
+              'radial-gradient(circle at 1px 1px, rgb(15 23 42 / 8%) 1px, transparent 0)',
+            backgroundSize: '28px 28px',
+            maskImage:
+              'linear-gradient(180deg, rgb(0 0 0 / 40%) 0%, transparent 78%)',
+          }}
+        />
+      </div>
 
-      <div className='mx-auto grid max-w-6xl grid-cols-1 items-start gap-12 lg:grid-cols-12 lg:gap-8'>
-        {/* Left Column: Title, description, action buttons and application support */}
-        <div className='flex flex-col items-start text-left lg:col-span-6'>
-          {/* Top Pill Badge */}
-          <div
-            className='landing-animate-fade-up mb-5 inline-flex items-center gap-1.5 rounded-full border border-blue-500/20 bg-blue-500/5 px-3 py-1.5 text-[11px] font-medium text-blue-600 opacity-0 shadow-xs dark:border-blue-400/20 dark:bg-blue-400/5 dark:text-blue-400'
-            style={{ animationDelay: '0ms' }}
-          >
-            <span className='relative flex size-1.5'>
-              <span className='absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-75' />
-              <span className='relative inline-flex size-1.5 rounded-full bg-blue-500 dark:bg-blue-400' />
-            </span>
-            <span>{t('AI Application Infrastructure Foundation')}</span>
-          </div>
-
-          <h1
-            className='landing-animate-fade-up text-[clamp(2.25rem,4.5vw,3.25rem)] leading-[1.15] font-bold tracking-tight'
-            style={{ animationDelay: '60ms' }}
-          >
-            {t('Unified API Gateway for')}
-            <br />
-            <span className='bg-gradient-to-r from-blue-400 via-violet-400 to-purple-500 bg-clip-text text-transparent'>
-              {t('Vast Range of AI Models')}
-            </span>
-          </h1>
-          <p
-            className='landing-animate-fade-up text-muted-foreground/80 mt-5 max-w-xl text-base leading-relaxed opacity-0 md:text-[15px]'
-            style={{ animationDelay: '120ms' }}
-          >
-            {t(
-              'Access a vast selection of models via a standard, unified API protocol. Power AI applications, manage digital assets, and connect the Future.'
-            )}
-          </p>
-
-          <div
-            className='landing-animate-fade-up mt-8 flex flex-wrap items-center gap-3 opacity-0'
-            style={{ animationDelay: '180ms' }}
-          >
-            {props.isAuthenticated ? (
-              <>
-                <Button
-                  className='group h-11 rounded-lg px-5 text-sm font-medium'
-                  render={<Link to='/dashboard' />}
-                >
-                  {t('Go to Dashboard')}
-                  <ArrowRight className='ml-1.5 size-4 transition-transform duration-200 group-hover:translate-x-0.5' />
-                </Button>
-                {renderDocsButton()}
-              </>
-            ) : (
-              <>
-                <Button
-                  className='group h-11 rounded-lg px-5 text-sm font-medium'
-                  render={<Link to='/sign-up' />}
-                >
-                  {t('Get Started')}
-                  <ArrowRight className='ml-1.5 size-4 transition-transform duration-200 group-hover:translate-x-0.5' />
-                </Button>
-                <Button
-                  variant='outline'
-                  className='border-border/50 hover:border-border hover:bg-muted/50 h-11 rounded-lg px-5 text-sm font-medium'
-                  render={<Link to='/pricing' />}
-                >
-                  {t('View Pricing')}
-                </Button>
-                {renderDocsButton()}
-              </>
-            )}
-          </div>
-
-          {/* Supported Apps (参考图二样式，进行卡片化和信息扩充设计，增加视觉高度) */}
-          <div
-            className='landing-animate-fade-up mt-10 w-full max-w-xl opacity-0'
-            style={{ animationDelay: '240ms' }}
-          >
-            <div className='mb-4 flex flex-col gap-1'>
-              <span className='text-muted-foreground/50 text-[10px] font-bold tracking-[0.15em] uppercase'>
-                {t('Supported Applications')}
-              </span>
-              <p className='text-muted-foreground/60 text-xs leading-relaxed'>
-                {t(
-                  'Supports one-click configuration and perfectly adapts to NewAPI multi-protocol configuration.'
-                )}
-              </p>
-            </div>
-            <div className='flex flex-wrap items-center gap-3'>
-              {/* Cherry Studio */}
-              <a
-                href='https://cherry-ai.com'
-                target='_blank'
-                rel='noopener noreferrer'
-                className='group border-border/40 bg-muted/15 text-foreground/80 hover:border-border hover:bg-muted/30 hover:text-foreground flex items-center gap-3 rounded-full border px-5 py-2.5 text-sm font-medium shadow-[0_1px_2.5px_rgba(0,0,0,0.01)] backdrop-blur-xs transition-all duration-300 hover:scale-[1.02]'
-              >
-                <CherryStudio.Color size={24} className='shrink-0' />
-                <span>Cherry Studio</span>
-              </a>
-
-              {/* CC Switch */}
-              <a
-                href='https://ccswitch.io'
-                target='_blank'
-                rel='noopener noreferrer'
-                className='group border-border/40 bg-muted/15 text-foreground/80 hover:border-border hover:bg-muted/30 hover:text-foreground flex items-center gap-3 rounded-full border px-5 py-2.5 text-sm font-medium shadow-[0_1px_2.5px_rgba(0,0,0,0.01)] backdrop-blur-xs transition-all duration-300 hover:scale-[1.02]'
-              >
-                <img
-                  src='https://ccswitch.io/favicon.png'
-                  alt='CC Switch'
-                  className='size-6 shrink-0 rounded-md object-contain'
-                  onError={(e) => {
-                    // Fallback to a styled text avatar if the remote favicon fails to load in sandbox or local environments
-                    e.currentTarget.style.display = 'none'
-                    const fallback = e.currentTarget.nextSibling as HTMLElement
-                    if (fallback) fallback.style.display = 'flex'
-                  }}
-                />
-                <span
-                  style={{ display: 'none' }}
-                  className='size-6 shrink-0 items-center justify-center rounded-md bg-blue-500/10 text-[10px] font-bold text-blue-600 dark:bg-blue-400/10 dark:text-blue-400'
-                >
-                  CC
-                </span>
-                <span>CC Switch</span>
-              </a>
-
-              {/* "更多" */}
-              <div className='group border-border/40 bg-muted/15 text-foreground/55 hover:border-border hover:bg-muted/30 hover:text-foreground flex cursor-default items-center gap-2.5 rounded-full border px-5 py-2.5 text-sm font-medium shadow-[0_1px_2.5px_rgba(0,0,0,0.01)] backdrop-blur-xs transition-all duration-300 hover:scale-[1.02]'>
-                <MoreIcon />
-                <span>{t('More Apps')}</span>
-              </div>
-            </div>
-          </div>
+      <div className='mx-auto flex max-w-4xl flex-col items-center text-center'>
+        <div
+          className='hf-rise hf-glass inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-[color:var(--hf-ink-soft)]'
+          style={{ animationDelay: '40ms' }}
+        >
+          <span className='size-1.5 rounded-full bg-[color:var(--hf-accent)]' />
+          对话 · 生图 · 视频 · 语音，统一接入
         </div>
 
-        {/* Right Column: Hero Terminal API Demo */}
-        <div
-          className='landing-animate-fade-up flex w-full justify-center opacity-0 lg:col-span-6'
-          style={{ animationDelay: '320ms' }}
+        <h1
+          className='hf-display hf-rise mt-8 text-[clamp(2rem,5.5vw,3.5rem)] leading-[1.12] font-semibold tracking-[-0.03em]'
+          style={{ animationDelay: '120ms' }}
         >
-          <HeroTerminalDemo className='mt-8 lg:mt-0' />
+          <span className='hf-gradient-text'>{brand}</span>
+          <span className='mt-2 block text-[color:var(--hf-ink)]'>
+            企业级 AI 能力平台
+          </span>
+        </h1>
+
+        <p
+          className='hf-rise mt-5 max-w-2xl text-[15px] leading-7 text-[color:var(--hf-ink-soft)] md:text-base'
+          style={{ animationDelay: '200ms' }}
+        >
+          以标准协议透传接入主流能力。稳定调度、清晰计量、任务落库与轮询，服务真实业务。
+        </p>
+
+        <div
+          className='hf-rise mt-9 flex flex-wrap items-center justify-center gap-3'
+          style={{ animationDelay: '280ms' }}
+        >
+          <Link
+            to={primaryTo}
+            className='hf-btn-primary inline-flex h-12 items-center gap-2 rounded-xl px-6 text-sm font-semibold transition-[filter,transform] duration-200 active:translate-y-px'
+          >
+            {primaryLabel}
+            <ArrowRight className='size-4' />
+          </Link>
+          {docsUrl ? (
+            <a
+              href={docsUrl}
+              target='_blank'
+              rel='noopener noreferrer'
+              className='hf-btn-secondary inline-flex h-12 items-center gap-2 rounded-xl px-6 text-sm font-medium transition-colors duration-200'
+            >
+              <BookOpen className='size-4 opacity-80' />
+              查看文档
+            </a>
+          ) : null}
+        </div>
+
+        {apiBaseUrl ? (
+          <div
+            className='hf-rise hf-glass mt-8 flex w-full max-w-2xl items-center gap-3 rounded-xl px-4 py-3 text-left'
+            style={{ animationDelay: '320ms' }}
+          >
+            <div className='min-w-0 flex-1'>
+              <p className='text-[11px] tracking-wide text-[color:var(--hf-muted)]'>
+                API 调用地址
+              </p>
+              <code className='mt-1 block truncate font-mono text-sm text-[color:var(--hf-accent)]'>
+                {apiBaseUrl}
+              </code>
+            </div>
+            <CopyButton
+              value={apiBaseUrl}
+              size='sm'
+              className='hf-copy-btn shrink-0'
+              tooltip={t('Copy API URL')}
+              aria-label={`${t('Copy API URL')}: ${apiBaseUrl}`}
+            />
+          </div>
+        ) : null}
+
+        <div
+          className='hf-rise mt-14 grid w-full max-w-3xl grid-cols-2 gap-6 sm:grid-cols-4 sm:gap-4'
+          style={{ animationDelay: '360ms' }}
+        >
+          {metrics.map((item) => (
+            <div key={item.label} className='text-center'>
+              <p className='text-2xl font-semibold tracking-tight text-[color:var(--hf-ink)] md:text-[1.75rem]'>
+                {item.value}
+              </p>
+              <p className='mt-1 text-xs text-[color:var(--hf-muted)] md:text-sm'>
+                {item.label}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <div
+          className='hf-rise hf-glass mt-14 flex w-full max-w-4xl flex-col items-center gap-4 rounded-2xl px-5 py-4 sm:flex-row sm:justify-between'
+          style={{ animationDelay: '440ms' }}
+        >
+          <p className='shrink-0 text-xs text-[color:var(--hf-muted)] sm:text-sm'>
+            统一接入多模态能力与业务系统
+          </p>
+          <div className='flex flex-wrap items-center justify-center gap-2'>
+            {capabilities.map((name) => (
+              <span
+                key={name}
+                className='hf-chip rounded-lg px-2.5 py-1 text-xs font-medium'
+              >
+                {name}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
     </section>

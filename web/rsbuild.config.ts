@@ -17,7 +17,7 @@ export default defineConfig(({ envMode }) => {
 
   const isProd = envMode === 'production'
   const devProxy = Object.fromEntries(
-    (['/api', '/mj', '/pg'] as const).map((key) => [
+    (['/api', '/v1', '/mj', '/pg'] as const).map((key) => [
       key,
       { target: serverUrl, changeOrigin: true },
     ])
@@ -60,14 +60,19 @@ export default defineConfig(({ envMode }) => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
+        // Haofeng: route sonner API to Base UI toast wrapper.
+        sonner: path.resolve(__dirname, './src/lib/toast.ts'),
       },
     },
     html: {
       template: './index.html',
+      favicon: './public/favicon.svg',
     },
     server: {
       host: '0.0.0.0',
-      strictPort: false,
+      // Keep off backend PORT=3000 (Go embeds dist on the same port).
+      port: 5173,
+      strictPort: true,
       proxy: devProxy,
     },
     output: {

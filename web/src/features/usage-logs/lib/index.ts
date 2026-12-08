@@ -31,6 +31,15 @@ export {
   isViolationFeeLog,
 } from './format'
 
+export {
+  formatDiscountRate,
+  getLogDiscountInfo,
+  type LogDiscountInfo,
+} from './discount'
+
+// Response model diagnostics
+export { isResponseModelMismatch } from './response-model'
+
 // Filter utilities
 export { buildSearchParams, getLogCategoryLabel } from './filter'
 

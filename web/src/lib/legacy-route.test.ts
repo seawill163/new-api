@@ -16,8 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import assert from 'node:assert/strict'
-import { describe, test } from 'node:test'
+import { describe, expect, test } from 'vitest'
 
 import { resolveLegacyRoute } from './legacy-route'
 
@@ -29,11 +28,11 @@ describe('legacy frontend route migration', () => {
       '/console': '/dashboard',
       '/console/models': '/models',
       '/console/deployment': '/models/deployments',
-      '/console/subscription': '/subscriptions',
+      '/console/subscription': '/dashboard',
       '/console/channel': '/channels',
       '/console/token': '/keys',
       '/console/playground': '/playground',
-      '/console/redemption': '/redemption-codes',
+      '/console/redemption': '/admin/finance/redemptions',
       '/console/user': '/users',
       '/console/personal': '/profile',
       '/console/log': '/usage-logs',
@@ -43,55 +42,50 @@ describe('legacy frontend route migration', () => {
     }
 
     for (const [source, target] of Object.entries(routes)) {
-      assert.equal(resolveLegacyRoute(source), target)
+      expect(resolveLegacyRoute(source)).toBe(target)
     }
   })
 
   test('preserves search and hash while applying route-specific behavior', () => {
-    assert.equal(
-      resolveLegacyRoute('/login?redirect=%2Fkeys#continue'),
+    expect(resolveLegacyRoute('/login?redirect=%2Fkeys#continue')).toBe(
       '/sign-in?redirect=%2Fkeys#continue'
     )
-    assert.equal(
-      resolveLegacyRoute('/console/topup?source=email#orders'),
+    expect(resolveLegacyRoute('/console/topup?source=email#orders')).toBe(
       '/wallet?source=email#orders'
     )
   })
 
   test('maps legacy settings tabs and retains unrelated parameters', () => {
-    const settingsTabs = {
-      operation: '/system-settings/operations/behavior',
-      dashboard: '/system-settings/content/dashboard',
-      chats: '/system-settings/content/chat',
-      drawing: '/system-settings/content/drawing',
-      payment: '/system-settings/billing/payment',
-      ratio: '/system-settings/billing/model-pricing',
-      ratelimit: '/system-settings/security/rate-limit',
-      models: '/system-settings/models/global',
-      'model-deployment': '/system-settings/models/model-deployment',
-      performance: '/system-settings/operations/performance',
-      system: '/system-settings/site/system-info',
-      other: '/system-settings/site/system-info',
-    }
+    const settingsTabs = [
+      'operation',
+      'dashboard',
+      'chats',
+      'drawing',
+      'payment',
+      'ratio',
+      'ratelimit',
+      'models',
+      'model-deployment',
+      'performance',
+      'system',
+      'other',
+    ]
 
-    for (const [tab, target] of Object.entries(settingsTabs)) {
-      assert.equal(
-        resolveLegacyRoute(`/console/setting?tab=${tab}&from=bookmark#form`),
-        `${target}?tab=${tab}&from=bookmark#form`
-      )
+    for (const tab of settingsTabs) {
+      expect(
+        resolveLegacyRoute(`/console/setting?tab=${tab}&from=bookmark#form`)
+      ).toBe(`/admin/system/settings?tab=${tab}&from=bookmark#form`)
     }
-    assert.equal(
-      resolveLegacyRoute('/console/setting?tab=unknown'),
-      '/system-settings?tab=unknown'
+    expect(resolveLegacyRoute('/console/setting?tab=unknown')).toBe(
+      '/admin/system/settings?tab=unknown'
     )
   })
 
   test('safely redirects unknown console locations without touching new routes', () => {
-    assert.equal(
-      resolveLegacyRoute('/console/removed?page=2#old'),
+    expect(resolveLegacyRoute('/console/removed?page=2#old')).toBe(
       '/dashboard?page=2#old'
     )
-    assert.equal(resolveLegacyRoute('/dashboard'), null)
-    assert.equal(resolveLegacyRoute('/api/status'), null)
+    expect(resolveLegacyRoute('/dashboard')).toBe(null)
+    expect(resolveLegacyRoute('/api/status')).toBe(null)
   })
 })

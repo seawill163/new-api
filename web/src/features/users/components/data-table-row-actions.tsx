@@ -27,7 +27,7 @@ import {
   KeyRound,
   ShieldAlert,
   Link2,
-  CreditCard,
+  Layers,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -46,7 +46,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { UserSubscriptionsDialog } from '@/features/subscriptions/components/dialogs/user-subscriptions-dialog'
+import type { AdminUserManageAction } from '@/features/auth/secure-verification'
+import { handleServerError } from '@/lib/handle-server-error'
+import { AuthOperationError } from '@/lib/secure-verification'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { manageUser, resetUserPasskey, resetUserTwoFA } from '../api'
 import {
@@ -56,9 +59,17 @@ import {
   isUserDeleted,
 } from '../constants'
 import { getUserActionMessage } from '../lib'
-import type { User, ManageUserAction } from '../types'
+import type { User } from '../types'
 import { UserBindingDialog } from './dialogs/user-binding-dialog'
+import { UserGroupAssignDialog } from './dialogs/user-group-assign-dialog'
 import { useUsers } from './users-provider'
+
+const MANAGE_ACTION_TITLES: Record<AdminUserManageAction, string> = {
+  disable: 'Verify to disable user',
+  enable: 'Verify to enable user',
+  promote: 'Verify to promote user',
+  demote: 'Verify to demote user',
+}
 
 interface DataTableRowActionsProps {
   row: Row<User>
@@ -67,11 +78,20 @@ interface DataTableRowActionsProps {
 export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const { t } = useTranslation()
   const user = row.original
-  const { setOpen, setCurrentRow, triggerRefresh } = useUsers()
+  const currentUserRole = useAuthStore((s) => s.auth.user?.role)
+  const {
+    setOpen,
+    setCurrentRow,
+    triggerRefresh,
+    requestVerification,
+    verificationActive,
+    accountKind,
+  } = useUsers()
   const [resetPasskeyOpen, setResetPasskeyOpen] = useState(false)
   const [resetTwoFAOpen, setResetTwoFAOpen] = useState(false)
   const [bindingDialogOpen, setBindingDialogOpen] = useState(false)
-  const [subscriptionsDialogOpen, setSubscriptionsDialogOpen] = useState(false)
+  const [userGroupOpen, setUserGroupOpen] = useState(false)
+  const showUserGroupAction = accountKind !== 'staff'
 
   const handleEdit = () => {
     setCurrentRow(user)
@@ -83,33 +103,57 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
     setOpen('delete')
   }
 
-  const handleManage = async (action: Exclude<ManageUserAction, 'delete'>) => {
+  const handleManage = async (action: AdminUserManageAction) => {
     try {
-      const result = await manageUser(user.id, action)
+      const proof = await requestVerification({
+        scope: 'admin.user.manage',
+        context: { user_id: user.id, action },
+        title: t(MANAGE_ACTION_TITLES[action]),
+        description: t(
+          'Confirm your identity before changing the account {{username}}.',
+          { username: user.username }
+        ),
+      })
+      if (!proof) return
+      const result = await manageUser(user.id, action, proof.proof_token)
       if (result.success) {
         toast.success(t(getUserActionMessage(action)))
         triggerRefresh()
       } else {
-        toast.error(
-          result.message || t('Failed to {{action}} user', { action })
-        )
+        handleServerError(result, t('Failed to {{action}} user', { action }))
       }
-    } catch {
-      toast.error(t(ERROR_MESSAGES.UNEXPECTED))
+    } catch (error) {
+      handleServerError(
+        AuthOperationError.from(error),
+        t(ERROR_MESSAGES.UNEXPECTED)
+      )
     }
   }
 
   const handleResetPasskey = async () => {
     try {
-      const result = await resetUserPasskey(user.id)
+      const proof = await requestVerification({
+        scope: 'admin.user.passkey.reset',
+        context: { user_id: user.id },
+        title: t('Verify to reset Passkey'),
+        description: t(
+          'Confirm your identity before changing the account {{username}}.',
+          { username: user.username }
+        ),
+      })
+      if (!proof) return
+      const result = await resetUserPasskey(user.id, proof.proof_token)
       if (result.success) {
         toast.success(t('Passkey reset successfully'))
         triggerRefresh()
       } else {
-        toast.error(result.message || t('Failed to reset Passkey'))
+        handleServerError(result, t('Failed to reset Passkey'))
       }
-    } catch {
-      toast.error(t(ERROR_MESSAGES.UNEXPECTED))
+    } catch (error) {
+      handleServerError(
+        AuthOperationError.from(error),
+        t(ERROR_MESSAGES.UNEXPECTED)
+      )
     } finally {
       setResetPasskeyOpen(false)
     }
@@ -117,15 +161,28 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
 
   const handleResetTwoFA = async () => {
     try {
-      const result = await resetUserTwoFA(user.id)
+      const proof = await requestVerification({
+        scope: 'admin.user.2fa.disable',
+        context: { user_id: user.id },
+        title: t('Verify to reset 2FA'),
+        description: t(
+          'Confirm your identity before changing the account {{username}}.',
+          { username: user.username }
+        ),
+      })
+      if (!proof) return
+      const result = await resetUserTwoFA(user.id, proof.proof_token)
       if (result.success) {
         toast.success(t('Two-factor authentication reset'))
         triggerRefresh()
       } else {
-        toast.error(result.message || t('Failed to reset 2FA'))
+        handleServerError(result, t('Failed to reset 2FA'))
       }
-    } catch {
-      toast.error(t(ERROR_MESSAGES.UNEXPECTED))
+    } catch (error) {
+      handleServerError(
+        AuthOperationError.from(error),
+        t(ERROR_MESSAGES.UNEXPECTED)
+      )
     } finally {
       setResetTwoFAOpen(false)
     }
@@ -134,8 +191,14 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const isDisabled = user.status === USER_STATUS.DISABLED
   const isAdmin = user.role >= USER_ROLE.ADMIN
   const isRoot = user.role === USER_ROLE.ROOT
+  const isOperatorRoot = currentUserRole === USER_ROLE.ROOT
 
   if (isUserDeleted(user)) {
+    return null
+  }
+
+  // 非超管不得对初始化超级管理员做任何操作（含改密）
+  if (isRoot && !isOperatorRoot) {
     return null
   }
 
@@ -210,17 +273,19 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           </DropdownMenuShortcut>
         </DropdownMenuItem>
 
-        <DropdownMenuItem
-          onSelect={(event) => {
-            event.preventDefault()
-            setSubscriptionsDialogOpen(true)
-          }}
-        >
-          {t('Manage Subscriptions')}
-          <DropdownMenuShortcut>
-            <CreditCard size={16} />
-          </DropdownMenuShortcut>
-        </DropdownMenuItem>
+        {showUserGroupAction ? (
+          <DropdownMenuItem
+            onSelect={(event) => {
+              event.preventDefault()
+              setUserGroupOpen(true)
+            }}
+          >
+            {t('User Group')}
+            <DropdownMenuShortcut>
+              <Layers size={16} />
+            </DropdownMenuShortcut>
+          </DropdownMenuItem>
+        ) : null}
 
         <DropdownMenuSeparator />
 
@@ -265,7 +330,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
       </DataTableRowActionMenu>
 
       <ConfirmDialog
-        open={resetPasskeyOpen}
+        open={resetPasskeyOpen && !verificationActive}
         onOpenChange={setResetPasskeyOpen}
         title={t('Reset Passkey')}
         desc={t(
@@ -277,7 +342,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
       />
 
       <ConfirmDialog
-        open={resetTwoFAOpen}
+        open={resetTwoFAOpen && !verificationActive}
         onOpenChange={setResetTwoFAOpen}
         title={t('Reset Two-Factor Authentication')}
         desc={t(
@@ -295,12 +360,14 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
         onUnbindSuccess={triggerRefresh}
       />
 
-      <UserSubscriptionsDialog
-        open={subscriptionsDialogOpen}
-        onOpenChange={setSubscriptionsDialogOpen}
-        user={{ id: user.id, username: user.username }}
-        onSuccess={triggerRefresh}
-      />
+      {showUserGroupAction ? (
+        <UserGroupAssignDialog
+          open={userGroupOpen}
+          onOpenChange={setUserGroupOpen}
+          user={user}
+          onSaved={triggerRefresh}
+        />
+      ) : null}
     </div>
   )
 }

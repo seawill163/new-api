@@ -38,6 +38,7 @@ export const userFormSchema = z.object({
   display_name: z.string().optional(),
   password: z.string().optional(),
   role: z.number().optional(),
+  admin_role_id: z.number().nullable().optional(),
   quota_dollars: z.number().min(0).optional(),
   group: z.string().optional(),
   remark: z.string().optional(),
@@ -57,6 +58,7 @@ export const USER_FORM_DEFAULT_VALUES: UserFormValues = {
   display_name: '',
   password: '',
   role: 1, // Default to common user
+  admin_role_id: null,
   quota_dollars: 0,
   group: DEFAULT_GROUP,
   remark: '',
@@ -94,6 +96,12 @@ export function transformFormDataToPayload(
     )
   }
 
+  if (role >= ROLE.ADMIN) {
+    payload.admin_role_id = data.admin_role_id ?? null
+  } else {
+    payload.admin_role_id = null
+  }
+
   // For create: only send required fields
   if (userId === undefined) {
     payload.role = role
@@ -118,6 +126,7 @@ export function transformUserToFormDefaults(user: User): UserFormValues {
     display_name: user.display_name,
     password: '',
     role: user.role,
+    admin_role_id: user.admin_role_id ?? null,
     quota_dollars: quotaUnitsToDollars(user.quota),
     group: user.group || DEFAULT_GROUP,
     remark: user.remark || '',

@@ -17,6 +17,12 @@ var Price = 7.3
 var MinTopUp = 1
 var USDExchangeRate = 7.3
 
+// DefaultUpstreamMarkup is added to a channel's configured upstream purchase
+// discount to form the built-in "default" customer rate:
+// min(1, upstream + markup). Unset upstream means list price with no markup.
+// Example: upstream 0.5 + 0.1 → customer pays 0.6 of list price.
+var DefaultUpstreamMarkup = 0.1
+
 var PayMethods = []map[string]string{
 	{
 		"name": "支付宝",

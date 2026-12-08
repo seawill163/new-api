@@ -6,6 +6,25 @@ Copyright (c) QuantumNous and contributors.
 This project is licensed under the GNU Affero General Public License v3.0.
 See LICENSE for the full project license terms.
 
+==== Haofeng Modified Version (AGPLv3 Section 7(c)) ====
+
+This distribution is a modified version of New API
+(https://github.com/QuantumNous/new-api), customized for Haofeng
+(浩丰智能) enterprise deployment.
+
+Notable modifications relative to upstream New API include, without
+limitation:
+
+- Dual-wallet / ledger, invoice, and bank-transfer payment workflows
+- Admin role / menu authorization and related console surfaces
+- Haofeng branding, landing/auth presentation, and ops defaults
+- SMTP / email verification compatibility and rate-limit controls
+- User, channel, model-group, and pricing console customizations
+
+These changes do not change the AGPLv3 license of the work. Source for
+this modified version must remain available under AGPLv3 when the
+software is conveyed or offered as a network service.
+
 ==== Additional Terms under AGPLv3 Section 7 ====
 
 Pursuant to Section 7(b) of the GNU Affero General Public License version 3,

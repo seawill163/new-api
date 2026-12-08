@@ -26,8 +26,17 @@ import { useTheme } from '@/context/theme-provider'
 import { isLikelyHtml } from '@/lib/content-format'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { CTA, Features, Hero, HowItWorks, Stats } from './components'
+import {
+  ApiAccess,
+  CTA,
+  Features,
+  Hero,
+  HowItWorks,
+  Scenarios,
+  Stats,
+} from './components'
 import { useHomePageContent } from './hooks'
+import './home.css'
 
 export function Home() {
   const { i18n, t } = useTranslation()
@@ -121,13 +130,24 @@ export function Home() {
   }
 
   return (
-    <PublicLayout showMainContainer={false}>
-      <Hero isAuthenticated={isAuthenticated} />
-      <Stats />
-      <Features />
-      <HowItWorks />
-      <CTA isAuthenticated={isAuthenticated} />
-      <Footer />
+    <PublicLayout
+      showMainContainer={false}
+      showFooter={false}
+      className='hf-public-home bg-white text-slate-900'
+      headerProps={{
+        className: 'border-slate-200/80 bg-white/90',
+      }}
+    >
+      <div className='hf-home'>
+        <Hero isAuthenticated={isAuthenticated} />
+        <ApiAccess />
+        <Stats />
+        <Features />
+        <Scenarios />
+        <HowItWorks />
+        <CTA isAuthenticated={isAuthenticated} />
+        <Footer />
+      </div>
     </PublicLayout>
   )
 }

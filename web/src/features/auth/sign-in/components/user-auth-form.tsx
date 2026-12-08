@@ -19,8 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from '@tanstack/react-router'
 import axios from 'axios'
-import { Loader2, LogIn, KeyRound } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Loader2, LogIn, KeyRound, RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -40,24 +40,26 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { login, wechatLoginByCode } from '@/features/auth/api'
+import { fetchLoginCaptcha, login, wechatLoginByCode } from '@/features/auth/api'
 import { LegalConsent } from '@/features/auth/components/legal-consent'
 import { OAuthProviders } from '@/features/auth/components/oauth-providers'
 import { loginFormSchema } from '@/features/auth/constants'
 import { useAuthRedirect } from '@/features/auth/hooks/use-auth-redirect'
 import { useTurnstile } from '@/features/auth/hooks/use-turnstile'
 import { beginPasskeyLogin, finishPasskeyLogin } from '@/features/auth/passkey'
+import {
+  requestPasskeyAssertion,
+  rememberPasskeyRPID,
+  type PasskeyDomains,
+} from '@/features/auth/passkey/assertion'
+import { PasskeyDomainSelector } from '@/features/auth/passkey/components/passkey-domain-selector'
 import type { AuthFormProps } from '@/features/auth/types'
 import { useStatus } from '@/hooks/use-status'
-import { isAuthBundle } from '@/lib/api'
-import {
-  buildAssertionResult,
-  prepareCredentialRequestOptions,
-  isPasskeySupported as detectPasskeySupport,
-} from '@/lib/passkey'
-import { getServerErrorMessageKey } from '@/lib/server-error-message'
+import { handleServerError } from '@/lib/handle-server-error'
+import { isPasskeySupported as detectPasskeySupport } from '@/lib/passkey'
+import { AuthOperationError } from '@/lib/secure-verification'
+import { createServerError } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
-import { useAuthStore } from '@/stores/auth-store'
 
 export function UserAuthForm({
   className,
@@ -66,12 +68,22 @@ export function UserAuthForm({
 }: AuthFormProps) {
   const { t } = useTranslation()
   const [isLoading, setIsLoading] = useState(false)
+  const [captchaId, setCaptchaId] = useState('')
+  const [captchaImage, setCaptchaImage] = useState('')
+  const [isCaptchaLoading, setIsCaptchaLoading] = useState(false)
   const [wechatCode, setWeChatCode] = useState('')
   const [agreedToLegal, setAgreedToLegal] = useState(false)
   const [passkeySupported, setPasskeySupported] = useState(false)
   const [isPasskeyLoading, setIsPasskeyLoading] = useState(false)
+  const [passkeyDomains, setPasskeyDomains] = useState<PasskeyDomains | null>(
+    null
+  )
+  const [passkeyRPID, setPasskeyRPID] = useState<string>()
+  const passkeyOperation = useRef<AbortController | null>(null)
+  useEffect(() => () => passkeyOperation.current?.abort(), [])
   const [isWeChatDialogOpen, setIsWeChatDialogOpen] = useState(false)
   const [isWeChatSubmitting, setIsWeChatSubmitting] = useState(false)
+  const [turnstileWidgetKey, setTurnstileWidgetKey] = useState(0)
   const legalConsentErrorMessage = t('Please agree to the legal terms first')
   const loginFailedMessage = t('Login failed')
 
@@ -83,6 +95,10 @@ export function UserAuthForm({
     (status?.password_login_enabled ??
       status?.data?.password_login_enabled ??
       true) !== false
+  const passwordLoginEncryptionEnabled =
+    (status?.password_login_encryption_enabled ??
+      status?.data?.password_login_encryption_enabled ??
+      false) === true
   const {
     isTurnstileEnabled,
     turnstileSiteKey,
@@ -90,18 +106,10 @@ export function UserAuthForm({
     setTurnstileToken,
     validateTurnstile,
   } = useTurnstile()
-  const { handleLoginSuccess, redirectTo2FA } = useAuthRedirect()
-  const setPending2FAFlowToken = useAuthStore(
-    (state) => state.auth.setPending2FAFlowToken
-  )
+  const { handleLoginResult } = useAuthRedirect()
 
-  const hasUserAgreement = Boolean(status?.user_agreement_enabled)
-  const hasPrivacyPolicy = Boolean(status?.privacy_policy_enabled)
-  const requiresLegalConsent = hasUserAgreement || hasPrivacyPolicy
   const passkeyButtonDisabled =
-    isPasskeyLoading ||
-    !passkeySupported ||
-    (requiresLegalConsent && !agreedToLegal)
+    isPasskeyLoading || !passkeySupported || !agreedToLegal
   const hasWeChatLogin = Boolean(status?.wechat_login)
   const hasOAuthLogin = Boolean(
     status?.github_oauth ||
@@ -115,14 +123,6 @@ export function UserAuthForm({
     passkeyLoginEnabled || hasWeChatLogin || hasOAuthLogin
 
   useEffect(() => {
-    if (requiresLegalConsent) {
-      setAgreedToLegal(false)
-    } else {
-      setAgreedToLegal(true)
-    }
-  }, [requiresLegalConsent])
-
-  useEffect(() => {
     detectPasskeySupport()
       .then(setPasskeySupported)
       .catch(() => setPasskeySupported(false))
@@ -133,8 +133,33 @@ export function UserAuthForm({
     defaultValues: {
       username: '',
       password: '',
+      captcha: '',
     },
   })
+  const turnstileReady = !isTurnstileEnabled || Boolean(turnstileToken)
+
+  const refreshCaptcha = useCallback(async () => {
+    setIsCaptchaLoading(true)
+    try {
+      const res = await fetchLoginCaptcha()
+      if (res?.success && res.data?.captcha_id && res.data?.image) {
+        setCaptchaId(res.data.captcha_id)
+        setCaptchaImage(res.data.image)
+        form.setValue('captcha', '')
+      } else {
+        handleServerError(createServerError(res, '验证码加载失败'))
+      }
+    } catch (error: unknown) {
+      handleServerError(AuthOperationError.from(error, '验证码加载失败'))
+    } finally {
+      setIsCaptchaLoading(false)
+    }
+  }, [form])
+
+  useEffect(() => {
+    if (!passwordLoginEnabled) return
+    void refreshCaptcha()
+  }, [passwordLoginEnabled, refreshCaptcha])
 
   const wechatQrCodeUrl = useMemo(() => {
     return (
@@ -151,47 +176,65 @@ export function UserAuthForm({
   }, [status])
 
   async function onSubmit(data: z.infer<typeof loginFormSchema>) {
-    if (requiresLegalConsent && !agreedToLegal) {
+    if (!agreedToLegal) {
       toast.error(legalConsentErrorMessage)
       return
     }
 
     if (!validateTurnstile()) return
 
+    const submittedTurnstileToken = turnstileToken
+    if (isTurnstileEnabled) {
+      setTurnstileToken('')
+      setTurnstileWidgetKey((current) => current + 1)
+    }
+
+    if (!captchaId) {
+      toast.error('验证码未加载，请刷新后重试')
+      void refreshCaptcha()
+      return
+    }
+
     setIsLoading(true)
     try {
       const res = await login({
         username: data.username,
         password: data.password,
-        turnstile: turnstileToken,
+        captcha_id: captchaId,
+        captcha: data.captcha,
+        turnstile: submittedTurnstileToken,
+        passwordEncryptionEnabled: passwordLoginEncryptionEnabled,
       })
 
       if (res.success) {
-        if (res.data && 'require_2fa' in res.data && res.data.require_2fa) {
-          if (!res.data.flow_token) {
-            throw new Error(t('Login flow expired. Please sign in again.'))
-          }
-          setPending2FAFlowToken(res.data.flow_token)
-          redirectTo2FA()
-          return
+        form.setValue('password', '')
+        form.setValue('captcha', '')
+        if (await handleLoginResult(res.data, redirectTo)) {
+          toast.success(t('Welcome back!'))
         }
-
-        if (!isAuthBundle(res.data)) {
-          throw new Error(t('Login failed'))
-        }
-        await handleLoginSuccess(res.data, redirectTo)
-        toast.success(t('Welcome back!'))
+      } else {
+        handleServerError(createServerError(res, loginFailedMessage))
+        form.setValue('captcha', '')
+        void refreshCaptcha()
       }
     } catch (error: unknown) {
-      if (axios.isAxiosError(error)) return
-      toast.error(error instanceof Error ? error.message : loginFailedMessage)
+      const isRateLimited =
+        axios.isAxiosError(error) && error.response?.status === 429
+      handleServerError(
+        AuthOperationError.from(
+          error,
+          isRateLimited ? '登录尝试过于频繁，请稍后再试' : loginFailedMessage
+        )
+      )
+      form.setValue('captcha', '')
+      void refreshCaptcha()
     } finally {
       setIsLoading(false)
     }
   }
 
   const handleOpenWeChatDialog = () => {
-    if (requiresLegalConsent && !agreedToLegal) {
+    if (!agreedToLegal) {
       toast.error(legalConsentErrorMessage)
       return
     }
@@ -216,24 +259,25 @@ export function UserAuthForm({
     setIsWeChatSubmitting(true)
     try {
       const res = await wechatLoginByCode(wechatCode)
-      if (res?.success && isAuthBundle(res.data)) {
-        await handleLoginSuccess(res.data, redirectTo)
-        toast.success(t('Signed in via WeChat'))
+      if (res?.success) {
         handleWeChatDialogChange(false)
+        if (await handleLoginResult(res.data, redirectTo)) {
+          toast.success(t('Signed in via WeChat'))
+        }
       } else {
-        if (getServerErrorMessageKey(res)) return
-        toast.error(res?.message || loginFailedMessage)
+        handleServerError(createServerError(res, loginFailedMessage))
       }
     } catch (error: unknown) {
-      if (getServerErrorMessageKey(error)) return
-      toast.error(loginFailedMessage)
+      handleServerError(
+        new AuthOperationError(loginFailedMessage, undefined, { cause: error })
+      )
     } finally {
       setIsWeChatSubmitting(false)
     }
   }
 
   async function handlePasskeyLogin() {
-    if (requiresLegalConsent && !agreedToLegal) {
+    if (!agreedToLegal) {
       toast.error(legalConsentErrorMessage)
       return
     }
@@ -248,72 +292,59 @@ export function UserAuthForm({
       return
     }
 
+    if (passkeyOperation.current) return
+    const controller = new AbortController()
+    passkeyOperation.current = controller
     setIsPasskeyLoading(true)
     try {
-      const begin = await beginPasskeyLogin()
-      if (!begin.success) {
-        if (getServerErrorMessageKey(begin)) return
-        throw new Error(begin.message || t('Failed to start Passkey login'))
-      }
-
-      const publicKey = prepareCredentialRequestOptions(
-        begin.data?.options ?? begin.data
+      const passkey = await requestPasskeyAssertion(
+        (rpID) => beginPasskeyLogin(rpID, controller.signal),
+        controller.signal,
+        { rpID: passkeyRPID, onDomains: setPasskeyDomains }
       )
-      const flowToken = begin.data?.flow_token
-      if (!flowToken) {
-        throw new Error(t('Login flow expired. Please sign in again.'))
-      }
-
-      const credential = (await navigator.credentials.get({
-        publicKey,
-      })) as PublicKeyCredential | null
-
-      if (!credential) {
-        toast.info(t('Passkey login was cancelled'))
-        return
-      }
-
-      const assertion = buildAssertionResult(credential)
-      if (!assertion) {
-        throw new Error(t('Invalid Passkey response'))
-      }
-
-      const finish = await finishPasskeyLogin(flowToken, assertion)
+      const finish = await finishPasskeyLogin(
+        passkey.flowToken,
+        passkey.assertion,
+        controller.signal
+      )
+      controller.signal.throwIfAborted()
       if (!finish.success) {
-        if (getServerErrorMessageKey(finish)) return
-        throw new Error(finish.message || t('Failed to complete Passkey login'))
+        throw createServerError(finish, t('Failed to complete Passkey login'))
       }
 
-      if (!isAuthBundle(finish.data)) {
-        throw new Error(t('Missing user data from Passkey login response'))
+      rememberPasskeyRPID(passkey.rpID)
+      if (await handleLoginResult(finish.data, redirectTo)) {
+        toast.success(t('Signed in with Passkey'))
       }
-
-      await handleLoginSuccess(finish.data, redirectTo)
-      toast.success(t('Signed in with Passkey'))
     } catch (error: unknown) {
-      if (getServerErrorMessageKey(error)) return
+      if (controller.signal.aborted) return
       if (error instanceof DOMException && error.name === 'NotAllowedError') {
         toast.info(t('Passkey login was cancelled or timed out'))
       } else if (error instanceof Error) {
-        toast.error(error.message)
+        handleServerError(AuthOperationError.from(error))
       } else {
-        toast.error(t('Passkey login failed'))
+        handleServerError(
+          AuthOperationError.from(error, t('Passkey login failed'))
+        )
       }
     } finally {
+      if (passkeyOperation.current === controller) {
+        passkeyOperation.current = null
+      }
       setIsPasskeyLoading(false)
     }
   }
 
   const alternativeLoginMethods = (
-    <>
+    <div className='space-y-3'>
       {passkeyLoginEnabled && (
-        <div className='mt-2 space-y-1'>
+        <div className='space-y-1'>
           <Button
             type='button'
             variant='outline'
             disabled={passkeyButtonDisabled}
             onClick={handlePasskeyLogin}
-            className='h-11 w-full justify-center gap-2 rounded-lg'
+            className='h-11 w-full justify-center gap-2 rounded-xl border-[color:var(--hf-auth-line)] bg-white hover:bg-[color:var(--hf-auth-elevated)]'
           >
             {isPasskeyLoading ? (
               <Loader2 className='h-4 w-4 animate-spin' />
@@ -322,6 +353,12 @@ export function UserAuthForm({
             )}
             {t('Sign in with Passkey')}
           </Button>
+          <PasskeyDomainSelector
+            domains={passkeyDomains}
+            value={passkeyRPID}
+            onChange={setPasskeyRPID}
+            disabled={passkeyButtonDisabled}
+          />
           {!passkeySupported && (
             <p className='text-muted-foreground text-xs'>
               {t('Passkey is not supported on this device.')}
@@ -330,38 +367,38 @@ export function UserAuthForm({
         </div>
       )}
 
-      {/* OAuth Providers */}
       <OAuthProviders
         status={status}
         redirectTo={redirectTo}
-        disabled={isLoading || (requiresLegalConsent && !agreedToLegal)}
+        showDivider={false}
+        disabled={isLoading || !agreedToLegal}
         onWeChatLogin={hasWeChatLogin ? handleOpenWeChatDialog : undefined}
         isWeChatLoading={isWeChatSubmitting}
       />
-    </>
+    </div>
   )
 
   return (
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(onSubmit)}
-        className={cn('grid gap-4', className)}
+        className={cn('grid gap-5', className)}
         {...props}
       >
-        {hasAlternativeLogin && alternativeLoginMethods}
-
         {passwordLoginEnabled && (
           <>
-            {/* Username Field */}
             <FormField
               control={form.control}
               name='username'
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('Username or Email')}</FormLabel>
+                <FormItem className='gap-2'>
+                  <FormLabel className='text-[color:var(--hf-auth-soft)]'>
+                    {t('Username or Email')}
+                  </FormLabel>
                   <FormControl>
                     <Input
                       placeholder={t('Enter your username or email')}
+                      autoComplete='username'
                       {...field}
                     />
                   </FormControl>
@@ -370,60 +407,135 @@ export function UserAuthForm({
               )}
             />
 
-            {/* Password Field */}
             <FormField
               control={form.control}
               name='password'
               render={({ field }) => (
-                <FormItem className='relative'>
-                  <FormLabel>{t('Password')}</FormLabel>
+                <FormItem className='relative gap-2'>
+                  <div className='flex items-center justify-between gap-3'>
+                    <FormLabel className='text-[color:var(--hf-auth-soft)]'>
+                      {t('Password')}
+                    </FormLabel>
+                    <Link
+                      to='/forgot-password'
+                      className='text-xs font-medium text-[color:var(--hf-auth-accent)] hover:opacity-80'
+                    >
+                      忘记密码？
+                    </Link>
+                  </div>
                   <FormControl>
                     <PasswordInput
                       placeholder={t('Enter password')}
+                      autoComplete='current-password'
                       {...field}
                     />
                   </FormControl>
                   <FormMessage />
-                  <Link
-                    to='/forgot-password'
-                    className='text-muted-foreground absolute end-0 -top-0.5 z-10 text-sm font-medium hover:opacity-75'
-                  >
-                    {t('Forgot password?')}
-                  </Link>
                 </FormItem>
               )}
             />
 
-            {/* Submit Button */}
-            <Button
-              type='submit'
-              className='mt-2 w-full justify-center gap-2'
-              disabled={isLoading || (requiresLegalConsent && !agreedToLegal)}
-            >
-              {isLoading ? <Loader2 className='animate-spin' /> : <LogIn />}
-              {t('Sign in')}
-            </Button>
+            <FormField
+              control={form.control}
+              name='captcha'
+              render={({ field }) => (
+                <FormItem className='gap-2'>
+                  <FormLabel className='text-[color:var(--hf-auth-soft)]'>
+                    图形验证码
+                  </FormLabel>
+                  <div className='flex gap-2'>
+                    <FormControl>
+                      <Input
+                        className='flex-1'
+                        placeholder='请输入图中字符'
+                        autoComplete='off'
+                        autoCapitalize='characters'
+                        {...field}
+                      />
+                    </FormControl>
+                    <button
+                      type='button'
+                      className='relative h-11 w-[7.5rem] shrink-0 overflow-hidden rounded-xl border border-[color:var(--hf-auth-line)] bg-[color:var(--hf-auth-elevated)]'
+                      onClick={() => void refreshCaptcha()}
+                      disabled={isCaptchaLoading || isLoading}
+                      title='点击刷新验证码'
+                      aria-label='刷新验证码'
+                    >
+                      {captchaImage ? (
+                        <img
+                          src={captchaImage}
+                          alt='登录验证码'
+                          className='h-full w-full object-cover'
+                        />
+                      ) : (
+                        <span className='text-muted-foreground text-xs'>
+                          加载中
+                        </span>
+                      )}
+                      {isCaptchaLoading ? (
+                        <span className='absolute inset-0 flex items-center justify-center bg-white/70'>
+                          <Loader2 className='h-4 w-4 animate-spin' />
+                        </span>
+                      ) : (
+                        <span className='absolute right-1 bottom-1 rounded bg-white/80 p-0.5 text-[color:var(--hf-auth-muted)]'>
+                          <RefreshCw className='h-3 w-3' />
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-            {/* Turnstile */}
+            <LegalConsent
+              checked={agreedToLegal}
+              onCheckedChange={setAgreedToLegal}
+            />
+
             {isTurnstileEnabled && (
-              <div className='mt-2'>
+              <div>
                 <Turnstile
+                  key={turnstileWidgetKey}
                   siteKey={turnstileSiteKey}
                   onVerify={setTurnstileToken}
+                  onExpire={() => setTurnstileToken('')}
                 />
               </div>
             )}
+
+            <Button
+              type='submit'
+              className='hf-auth-btn mt-1 h-12 w-full justify-center gap-2 rounded-xl border-0 text-sm font-semibold text-white hover:bg-transparent'
+              disabled={isLoading || !agreedToLegal || !turnstileReady}
+            >
+              {isLoading ? <Loader2 className='animate-spin' /> : <LogIn />}
+              进入控制台
+            </Button>
           </>
         )}
 
-        <LegalConsent
-          status={status}
-          checked={agreedToLegal}
-          onCheckedChange={setAgreedToLegal}
-          className='mt-1'
-        />
+        {!passwordLoginEnabled && (
+          <LegalConsent
+            checked={agreedToLegal}
+            onCheckedChange={setAgreedToLegal}
+          />
+        )}
 
-        {!hasAlternativeLogin && alternativeLoginMethods}
+        {hasAlternativeLogin && (
+          <div className='space-y-4'>
+            {passwordLoginEnabled && (
+              <div className='relative flex items-center gap-3 py-1'>
+                <div className='h-px flex-1 bg-[color:var(--hf-auth-line)]' />
+                <span className='text-[11px] tracking-wide text-[color:var(--hf-auth-muted)]'>
+                  或使用其他方式
+                </span>
+                <div className='h-px flex-1 bg-[color:var(--hf-auth-line)]' />
+              </div>
+            )}
+            {alternativeLoginMethods}
+          </div>
+        )}
       </form>
 
       {hasWeChatLogin && (
@@ -452,9 +564,7 @@ export function UserAuthForm({
                 type='button'
                 onClick={handleWeChatLogin}
                 disabled={
-                  isWeChatSubmitting ||
-                  !wechatCode.trim() ||
-                  (requiresLegalConsent && !agreedToLegal)
+                  isWeChatSubmitting || !wechatCode.trim() || !agreedToLegal
                 }
                 className='gap-2'
               >

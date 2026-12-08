@@ -156,6 +156,31 @@ export interface TopupInfo {
   payment_compliance_confirmed?: boolean
   /** Current compliance terms version */
   payment_compliance_terms_version?: string
+  /** Corporate bank transfer details for manual top-up */
+  bank_transfer?: BankTransferInfo
+  /** Whether Alipay can actually collect payment (false until integrated) */
+  enable_alipay_topup?: boolean
+  /** Whether WeChat Pay can actually collect payment (false until integrated) */
+  enable_wechat_topup?: boolean
+  /** Always show Alipay channel tab on wallet page */
+  show_alipay_channel?: boolean
+  /** Always show WeChat channel tab on wallet page */
+  show_wechat_channel?: boolean
+  /** Admin marked Alipay as planned for enablement */
+  alipay_channel_planned?: boolean
+  /** Admin marked WeChat as planned for enablement */
+  wechat_channel_planned?: boolean
+}
+
+/**
+ * Corporate bank transfer info shown on wallet recharge page
+ */
+export interface BankTransferInfo {
+  enabled: boolean
+  company_name?: string
+  bank_name?: string
+  account_number?: string
+  remark?: string
 }
 
 /**
@@ -228,10 +253,14 @@ export interface UserWalletData {
   id: number
   /** Username */
   username: string
-  /** Current quota balance */
+  /** USD wallet remaining quota */
   quota: number
-  /** Total used quota */
+  /** CNY wallet remaining quota */
+  quota_cny?: number
+  /** Total used USD quota */
   used_quota: number
+  /** Total used CNY quota */
+  used_quota_cny?: number
   /** Total request count */
   request_count: number
   /** Affiliate quota (pending rewards) */

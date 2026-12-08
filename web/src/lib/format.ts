@@ -79,6 +79,112 @@ export function formatQuota(quota: number): string {
 }
 
 /**
+ * Format a dual-wallet balance in its native currency (no FX).
+ * quota points use the same QuotaPerUnit scale for both USD and CNY.
+ */
+export function formatNativeWalletQuota(
+  quota: number,
+  currency: 'USD' | 'CNY',
+  options?: { digitsLarge?: number; digitsSmall?: number }
+): string {
+  if (!Number.isFinite(quota)) return '-'
+  const { config } = getCurrencyDisplay()
+  const amount = quota / (config.quotaPerUnit || 500000)
+  const digitsLarge = options?.digitsLarge ?? 2
+  const digitsSmall = options?.digitsSmall ?? 4
+  const digits = Math.abs(amount) >= 1 ? digitsLarge : digitsSmall
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: digits,
+  }).format(amount)
+}
+
+/** Resolve which wallet a consume log charged; default USD for legacy rows. */
+export function resolveLogBillingCurrency(
+  other:
+    | {
+        billing_currency?: string | null
+        model_price_currency?: string | null
+      }
+    | null
+    | undefined
+): 'USD' | 'CNY' {
+  const raw = (
+    other?.billing_currency ||
+    other?.model_price_currency ||
+    'USD'
+  ).toUpperCase()
+  return raw === 'CNY' ? 'CNY' : 'USD'
+}
+
+/**
+ * Usage-log fee display.
+ * - CNY wallet: format as ¥ from native quota (no FX).
+ * - USD wallet: use site display currency (Haofeng CNY → show ¥ via exchange rate).
+ */
+export function formatLogCostQuota(
+  quota: number,
+  other?: {
+    billing_currency?: string | null
+    model_price_currency?: string | null
+  } | null
+): string {
+  const billing = resolveLogBillingCurrency(other)
+  if (billing === 'CNY') {
+    return formatNativeWalletQuota(quota, 'CNY', {
+      digitsLarge: 4,
+      digitsSmall: 6,
+    })
+  }
+  // USD wallet: keep previous behavior — follow 对客展示币种 (usually CNY).
+  return formatLogQuota(quota)
+}
+
+/**
+ * Format a money amount already in USD or CNY (not quota points).
+ * Used for log detail list prices so symbols match the charged wallet.
+ */
+export function formatMoneyAmount(
+  amount: number,
+  currency: 'USD' | 'CNY',
+  options?: { digitsLarge?: number; digitsSmall?: number }
+): string {
+  if (!Number.isFinite(amount)) return '-'
+  const digitsLarge = options?.digitsLarge ?? 2
+  const digitsSmall = options?.digitsSmall ?? 4
+  const digits = Math.abs(amount) >= 1 ? digitsLarge : digitsSmall
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: digits,
+  }).format(amount)
+}
+
+/**
+ * Dual-wallet native amount → quota points (no FX).
+ * Same scale for USD and CNY wallets: amount 1 = quotaPerUnit points.
+ */
+export function parseNativeWalletAmount(amount: number): number {
+  if (!Number.isFinite(amount)) return 0
+  const { config } = getCurrencyDisplay()
+  return Math.round(amount * (config.quotaPerUnit || 500000))
+}
+
+/**
+ * Quota points → dual-wallet native money amount (no FX).
+ */
+export function walletUnitsToNativeAmount(units: number): number {
+  if (!Number.isFinite(units)) return 0
+  const { config } = getCurrencyDisplay()
+  return units / (config.quotaPerUnit || 500000)
+}
+
+/**
  * Parse quota from the current display input back to quota units.
  */
 export function parseQuotaFromDollars(amount: number): number {

@@ -24,17 +24,23 @@ import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
-import { formatQuota, parseQuotaFromDollars } from '@/lib/format'
+import {
+  formatNativeWalletQuota,
+  parseNativeWalletAmount,
+} from '@/lib/format'
+import { handleServerError } from '@/lib/handle-server-error'
 import { cn } from '@/lib/utils'
 
 import { adjustUserQuota } from '../api'
 import type { QuotaAdjustMode } from '../types'
 
+type WalletCurrency = 'USD' | 'CNY'
+
 interface UserQuotaDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   userId: number
+  currency: WalletCurrency
   currentQuota: number
   onSuccess: () => void
 }
@@ -45,24 +51,24 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
   const [amount, setAmount] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const { meta: currencyMeta } = getCurrencyDisplay()
-  const currencyLabel = getCurrencyLabel()
-  const tokensOnly = currencyMeta.kind === 'tokens'
+  const currencyLabel = props.currency === 'CNY' ? 'CNY' : 'USD'
+  const amountValue = Number.parseFloat(amount) || 0
+  const quotaValue = parseNativeWalletAmount(Math.abs(amountValue))
 
-  const amountValue = parseFloat(amount) || 0
-  const quotaValue = parseQuotaFromDollars(Math.abs(amountValue))
+  const formatWallet = (quota: number) =>
+    formatNativeWalletQuota(quota, props.currency)
 
   const getPreviewText = () => {
     const current = props.currentQuota
     const val = quotaValue
     switch (mode) {
       case 'add':
-        return `${t('Current quota')}: ${formatQuota(current)}  +${formatQuota(val)} = ${formatQuota(current + val)}`
+        return `${t('Current quota')}: ${formatWallet(current)}  +${formatWallet(val)} = ${formatWallet(current + val)}`
       case 'subtract':
-        return `${t('Current quota')}: ${formatQuota(current)}  -${formatQuota(val)} = ${formatQuota(current - val)}`
+        return `${t('Current quota')}: ${formatWallet(current)}  -${formatWallet(val)} = ${formatWallet(current - val)}`
       case 'override': {
-        const overrideQuota = parseQuotaFromDollars(amountValue)
-        return `${t('Current quota')}: ${formatQuota(current)} → ${formatQuota(overrideQuota)}`
+        const overrideQuota = parseNativeWalletAmount(amountValue)
+        return `${t('Current quota')}: ${formatWallet(current)} → ${formatWallet(overrideQuota)}`
       }
       default:
         return ''
@@ -76,12 +82,13 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
     setLoading(true)
     try {
       const value =
-        mode === 'override' ? parseQuotaFromDollars(amountValue) : quotaValue
+        mode === 'override' ? parseNativeWalletAmount(amountValue) : quotaValue
       const result = await adjustUserQuota({
         id: props.userId,
         action: 'add_quota',
         mode,
         value: mode === 'override' ? value : Math.abs(value),
+        currency: props.currency,
       })
       if (result.success) {
         toast.success(t('Quota adjusted successfully'))
@@ -90,10 +97,10 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
         props.onOpenChange(false)
         props.onSuccess()
       } else {
-        toast.error(result.message || t('Failed to adjust quota'))
+        handleServerError(result, t('Failed to adjust quota'))
       }
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : t('Failed to adjust quota'))
+      handleServerError(e, t('Failed to adjust quota'))
     } finally {
       setLoading(false)
     }
@@ -104,10 +111,6 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
     setMode('add')
     props.onOpenChange(false)
   }
-
-  const placeholder = tokensOnly
-    ? t('Enter amount in tokens')
-    : t('Enter amount in {{currency}}', { currency: currencyLabel })
 
   return (
     <Dialog
@@ -149,11 +152,9 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
                   setAmount('')
                 }}
               >
-                {m === 'add'
-                  ? t('Add')
-                  : m === 'subtract'
-                    ? t('Subtract')
-                    : t('Override')}
+                {m === 'add' && t('Add')}
+                {!(m === 'add') && m === 'subtract' && t('Subtract')}
+                {!(m === 'add') && !(m === 'subtract') && t('Override')}
               </Button>
             ))}
           </div>
@@ -165,15 +166,22 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
           </Label>
           <Input
             type='number'
-            step={tokensOnly ? 1 : 0.000001}
+            step={0.000001}
             min={mode === 'override' ? undefined : 0}
-            placeholder={placeholder}
+            placeholder={t('Enter amount in {{currency}}', {
+              currency: currencyLabel,
+            })}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleConfirm()
             }}
           />
+          <p className='text-muted-foreground text-xs'>
+            {props.currency === 'CNY'
+              ? '按人民币原币调整人民币钱包，不换汇'
+              : '按美元原币调整美元钱包，不换汇'}
+          </p>
         </div>
       </div>
     </Dialog>

@@ -25,7 +25,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
-import { formatCompactNumber, formatQuota } from '@/lib/format'
+import { formatCompactNumber, formatNativeWalletQuota } from '@/lib/format'
 import { getRoleLabel } from '@/lib/roles'
 
 import { getDisplayName } from '../lib'
@@ -92,16 +92,23 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
     tone: IconBadgeTone
   }[] = [
     {
-      label: t('Current Balance'),
-      value: formatQuota(profile.quota),
-      description: t('Remaining quota'),
+      label: t('USD Balance'),
+      value: formatNativeWalletQuota(profile.quota, 'USD'),
+      description: t('Charged for USD-priced models'),
       icon: WalletCards,
       tone: 'success',
     },
     {
+      label: t('CNY Balance'),
+      value: formatNativeWalletQuota(profile.quota_cny ?? 0, 'CNY'),
+      description: t('Charged for CNY-priced models'),
+      icon: WalletCards,
+      tone: 'chart-4',
+    },
+    {
       label: t('Total Usage'),
-      value: formatQuota(profile.used_quota),
-      description: t('Total consumed quota'),
+      value: `${formatNativeWalletQuota(profile.used_quota, 'USD')} / ${formatNativeWalletQuota(profile.used_quota_cny ?? 0, 'CNY')}`,
+      description: t('USD / CNY consumed'),
       icon: BarChart3,
       tone: 'info',
     },

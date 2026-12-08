@@ -28,9 +28,12 @@ import type { AdminPermissionMatrix } from '@/lib/admin-permissions'
 export const userStatusSchema = z.number()
 export type UserStatus = z.infer<typeof userStatusSchema>
 
-/** User role: 1 = common user, 10 = admin, 100 = root */
+/** User role: 1 = user, 5 = ops, 10 = admin, 100 = root */
 export const userRoleSchema = z.number()
 export type UserRole = z.infer<typeof userRoleSchema>
+
+/** 管理台用户列表/建号分流：注册用户 vs 后台管理员 */
+export type UserAccountKind = 'customer' | 'staff'
 
 export const userSchema = z.object({
   id: z.number(),
@@ -43,9 +46,12 @@ export const userSchema = z.object({
   telegram_id: z.string().optional(),
   email: z.string().optional(),
   quota: z.number(),
+  quota_cny: z.number().optional(),
   used_quota: z.number(),
+  used_quota_cny: z.number().optional(),
   request_count: z.number(),
   group: z.string(),
+  user_group_id: z.number().nullable().optional(),
   aff_code: z.string().optional(),
   aff_count: z.number().optional(),
   aff_quota: z.number().optional(),
@@ -54,6 +60,7 @@ export const userSchema = z.object({
   linux_do_id: z.string().optional(),
   status: userStatusSchema,
   role: userRoleSchema,
+  admin_role_id: z.number().nullable().optional(),
   created_at: z.number().optional(),
   updated_at: z.number().optional(),
   last_login_at: z.number().optional(),
@@ -110,6 +117,8 @@ export interface SearchUsersParams {
   keyword?: string
   group?: string
   role?: string
+  /** 管理员列表：role >= role_min（含 Root）；与 role 同时传时以 role 为准 */
+  role_min?: string
   status?: string
   p?: number
   page_size?: number
@@ -122,6 +131,7 @@ export interface UserFormData {
   display_name: string
   password?: string
   role?: number // Only used when creating user
+  admin_role_id?: number | null
   quota?: number // Only used when updating user
   group?: string // Only used when updating user
   remark?: string // Only used when updating user
@@ -143,6 +153,8 @@ export interface ManageUserQuotaPayload {
   action: 'add_quota'
   mode: QuotaAdjustMode
   value: number
+  /** Dual wallet: USD or CNY. Defaults to USD on the server. */
+  currency?: 'USD' | 'CNY'
 }
 
 // ============================================================================

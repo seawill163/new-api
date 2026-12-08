@@ -18,19 +18,15 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { z } from 'zod'
 
-// ============================================================================
-// API Key Schema & Types
-// ============================================================================
-
 export const apiKeySchema = z.object({
   id: z.number(),
   name: z.string(),
   key: z.string(),
-  status: z.number(), // 1: enabled, 2: disabled, 3: expired, 4: exhausted
+  status: z.number(),
   remain_quota: z.number(),
   used_quota: z.number(),
   unlimited_quota: z.boolean(),
-  expired_time: z.number(), // -1 for never expires
+  expired_time: z.number(),
   created_time: z.number(),
   accessed_time: z.number(),
   group: z.string().nullish().default(''),
@@ -46,13 +42,32 @@ export const apiKeySchema = z.object({
   model_limits_enabled: z.boolean(),
   model_limits: z.string().nullish().default(''),
   allow_ips: z.string().nullish().default(''),
+  allow_user_quota_query: z.boolean().optional().default(false),
+  preferred_channels: z.array(z.number()).nullish().default(null),
+  ignored_channels: z.array(z.number()).nullish().default(null),
+  routing_mode: z.enum(['smart', 'manual']).nullish().default(null),
+  routing_strategy: z
+    .enum(['auto', 'price', 'speed', 'success'])
+    .nullish()
+    .default(null),
 })
 
 export type ApiKey = z.infer<typeof apiKeySchema>
 
-// ============================================================================
-// API Request/Response Types
-// ============================================================================
+export type RoutingMode = 'smart' | 'manual'
+export type RoutingStrategy = 'auto' | 'price' | 'speed' | 'success'
+
+export type TokenSupplierOption = {
+  channel_id: number
+  channel_name: string
+  customer_discount: number
+  models: string[]
+  vendor_names: string[]
+}
+
+export type TokenSuppliersData = {
+  suppliers: TokenSupplierOption[]
+}
 
 export interface ApiResponse<T = unknown> {
   success: boolean
@@ -91,19 +106,20 @@ export interface ApiKeyFormData {
   model_limits_enabled: boolean
   model_limits: string
   allow_ips: string
+  allow_user_quota_query: boolean
   group: string
   auto_groups: string[]
   cross_group_retry: boolean
+  preferred_channels: number[]
+  ignored_channels: number[]
+  routing_mode: RoutingMode
+  routing_strategy: RoutingStrategy
 }
 
 export interface TokenAutoGroupsConfig {
   groups: string[]
   max_count: number
 }
-
-// ============================================================================
-// Dialog Types
-// ============================================================================
 
 export type ApiKeysDialogType =
   | 'create'

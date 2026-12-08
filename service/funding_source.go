@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"time"
 
 	"github.com/QuantumNous/new-api/model"
@@ -23,24 +24,39 @@ type FundingSource interface {
 }
 
 // ---------------------------------------------------------------------------
-// WalletFunding — 钱包资金来源实现
+// WalletFunding — 钱包资金来源实现（按币种扣 USD / CNY 双钱包）
 // ---------------------------------------------------------------------------
+
+// ErrInsufficientWalletQuota 钱包原子预扣失败（余额不足），未发生任何扣减。
+// BillingSession 据此映射为 ErrorCodeInsufficientUserQuota，
+// 使 wallet_first 等计费偏好可以回退到订阅。
+var ErrInsufficientWalletQuota = errors.New("wallet quota insufficient")
 
 type WalletFunding struct {
 	userId   int
-	consumed int // 实际预扣的用户额度
+	currency string // model.WalletCurrencyUSD | model.WalletCurrencyCNY
+	consumed int   // 实际预扣的用户额度
 }
 
 func (w *WalletFunding) Source() string { return BillingSourceWallet }
+
+func (w *WalletFunding) Currency() string {
+	return model.NormalizeWalletCurrency(w.currency)
+}
 
 func (w *WalletFunding) PreConsume(amount int) error {
 	if amount <= 0 {
 		return nil
 	}
-	if err := model.DecreaseUserQuota(w.userId, amount, false); err != nil {
+	reserved, err := model.TryReserveUserWalletQuota(w.userId, w.Currency(), amount)
+	if err != nil {
 		return err
 	}
-	w.consumed = amount
+	if !reserved {
+		return ErrInsufficientWalletQuota
+	}
+	// 发送前补扣会再次预扣，累加后退款才能退回全部预扣。
+	w.consumed += amount
 	return nil
 }
 
@@ -48,10 +64,11 @@ func (w *WalletFunding) Settle(delta int) error {
 	if delta == 0 {
 		return nil
 	}
+	currency := w.Currency()
 	if delta > 0 {
-		return model.DecreaseUserQuota(w.userId, delta, false)
+		return model.DecreaseUserWalletQuota(w.userId, currency, delta, false)
 	}
-	return model.IncreaseUserQuota(w.userId, -delta, false)
+	return model.IncreaseUserWalletQuota(w.userId, currency, -delta, false)
 }
 
 func (w *WalletFunding) Refund() error {
@@ -60,7 +77,7 @@ func (w *WalletFunding) Refund() error {
 	}
 	// IncreaseUserQuota 是 quota += N 的非幂等操作，不能重试，否则会多退额度。
 	// 订阅的 RefundSubscriptionPreConsume 有 requestId 幂等保护所以可以重试。
-	return model.IncreaseUserQuota(w.userId, w.consumed, false)
+	return model.IncreaseUserWalletQuota(w.userId, w.Currency(), w.consumed, false)
 }
 
 // ---------------------------------------------------------------------------
@@ -125,7 +142,7 @@ func refundWithRetry(fn func() error) error {
 	}
 	const maxAttempts = 3
 	var lastErr error
-	for i := 0; i < maxAttempts; i++ {
+	for i := range maxAttempts {
 		if err := fn(); err == nil {
 			return nil
 		} else {

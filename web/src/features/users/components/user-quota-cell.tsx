@@ -18,81 +18,81 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useTranslation } from 'react-i18next'
 
+import { QuotaDetailsPopover } from '@/components/quota-details-popover'
 import { StatusBadge } from '@/components/status-badge'
-import { Progress } from '@/components/ui/progress'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
-import { formatQuota } from '@/lib/format'
+import { formatNativeWalletQuota } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type UserQuotaCellProps = {
-  used: number
-  remaining: number
-}
-
-function getQuotaProgressColor(percentage: number): string {
-  if (percentage <= 10) return '[&_[data-slot=progress-indicator]]:bg-rose-500'
-  if (percentage <= 30) return '[&_[data-slot=progress-indicator]]:bg-amber-500'
-  return '[&_[data-slot=progress-indicator]]:bg-emerald-500'
+  remainingUsd: number
+  usedUsd: number
+  remainingCny?: number
+  usedCny?: number
 }
 
 export function UserQuotaCell(props: UserQuotaCellProps) {
   const { t } = useTranslation()
-  const total = props.used + props.remaining
-  const percentage = total > 0 ? (props.remaining / total) * 100 : 0
-  const formattedRemaining = formatQuota(props.remaining)
-  const formattedTotal = formatQuota(total)
+  const remainingCny = props.remainingCny ?? 0
+  const usedCny = props.usedCny ?? 0
+  const hasQuota =
+    props.remainingUsd !== 0 ||
+    props.usedUsd !== 0 ||
+    remainingCny !== 0 ||
+    usedCny !== 0
 
-  if (total === 0) {
-    return (
-      <StatusBadge
-        label={t('No Quota')}
-        variant='neutral'
-        copyable={false}
-        className='-ml-1.5'
-      />
-    )
-  }
+  const usdRemaining = formatNativeWalletQuota(props.remainingUsd, 'USD')
+  const cnyRemaining = formatNativeWalletQuota(remainingCny, 'CNY')
+  const usdUsed = formatNativeWalletQuota(props.usedUsd, 'USD')
+  const cnyUsed = formatNativeWalletQuota(usedCny, 'CNY')
 
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <div className='w-full min-w-0 cursor-help space-y-1.5 overflow-hidden' />
-        }
-      >
-        <div className='grid min-w-0 grid-cols-2 gap-x-4 text-xs'>
-          <span className='min-w-0 truncate font-medium tabular-nums'>
-            {formattedRemaining}
+    <QuotaDetailsPopover
+      title={t('Quota')}
+      triggerLabel={
+        hasQuota
+          ? `${t('Available Balance')} ${usdRemaining} / ${cnyRemaining}; ${t('Used amount')} ${usdUsed} / ${cnyUsed}`
+          : t('No Quota')
+      }
+      details={[
+        { label: '美元剩余', value: usdRemaining },
+        { label: '人民币剩余', value: cnyRemaining },
+        { label: '美元已用', value: usdUsed },
+        { label: '人民币已用', value: cnyUsed },
+      ]}
+    >
+      {hasQuota ? (
+        <span className='grid min-w-0 grid-cols-1 gap-y-1 text-sm tabular-nums'>
+          <span
+            className={cn(
+              (props.remainingUsd < 0 || remainingCny < 0) &&
+                'text-destructive',
+              props.remainingUsd === 0 &&
+                remainingCny === 0 &&
+                'text-muted-foreground'
+            )}
+          >
+            {usdRemaining}
+            <span className='text-muted-foreground mx-1'>/</span>
+            {cnyRemaining}
           </span>
-          <span className='text-muted-foreground min-w-0 truncate text-right tabular-nums'>
-            {formattedTotal}
+          <span
+            data-table-text='secondary'
+            className='text-muted-foreground flex items-baseline gap-1 text-xs font-normal'
+          >
+            <span>{t('Used amount')}</span>
+            <span>
+              {usdUsed} / {cnyUsed}
+            </span>
           </span>
-        </div>
-        <Progress
-          value={percentage}
-          className={cn('h-1.5', getQuotaProgressColor(percentage))}
+        </span>
+      ) : (
+        <StatusBadge
+          label={t('No Quota')}
+          variant='neutral'
+          copyable={false}
+          className='-ml-1.5 font-normal'
         />
-      </TooltipTrigger>
-      <TooltipContent>
-        <div className='space-y-1 text-xs'>
-          <div>
-            {t('Used:')} {formatQuota(props.used)}
-          </div>
-          <div>
-            {t('Remaining:')} {formattedRemaining}
-          </div>
-          <div>
-            {t('Total:')} {formattedTotal}
-          </div>
-          <div>
-            {t('Percentage:')} {percentage.toFixed(1)}%
-          </div>
-        </div>
-      </TooltipContent>
-    </Tooltip>
+      )}
+    </QuotaDetailsPopover>
   )
 }

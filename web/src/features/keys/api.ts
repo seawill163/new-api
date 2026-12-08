@@ -26,6 +26,7 @@ import type {
   SearchApiKeysParams,
   ApiKeyFormData,
   TokenAutoGroupsConfig,
+  TokenSuppliersData,
 } from './types'
 
 // ============================================================================
@@ -66,6 +67,14 @@ export async function getTokenAutoGroups(): Promise<
   ApiResponse<TokenAutoGroupsConfig>
 > {
   const res = await api.get('/api/token/auto-groups')
+  return res.data
+}
+
+// List upstream suppliers for the API-key picker / ignore UI.
+export async function getTokenSuppliers(): Promise<
+  ApiResponse<TokenSuppliersData>
+> {
+  const res = await api.get('/api/token/suppliers')
   return res.data
 }
 

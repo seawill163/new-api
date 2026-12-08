@@ -16,98 +16,60 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import {
-  Plus,
-  MoreHorizontal,
-  RefreshCw,
-  List,
-  Building2,
-  AlertCircle,
-} from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { useCanEditModelPricing } from '@/features/model-pricing/api'
 
 import { useModels } from './models-provider'
 
 export function ModelsPrimaryButtons() {
   const { t } = useTranslation()
   const { setOpen, setCurrentRow } = useModels()
-
-  const handleCreateModel = () => {
-    setCurrentRow(null)
-    setOpen('create-model')
-  }
-
-  const handleMissingModels = () => {
-    setOpen('missing-models')
-  }
-
-  const handleSync = () => {
-    setOpen('sync-wizard')
-  }
-
-  const handlePrefillGroups = () => {
-    setOpen('prefill-groups')
-  }
-
-  const handleManageVendors = () => {
-    setOpen('create-vendor') // Will be a separate vendors management dialog
-  }
+  const canPrice = useCanEditModelPricing()
 
   return (
-    <div className='flex items-center gap-2'>
-      {/* Create Model */}
-      <Button onClick={handleCreateModel} size='sm'>
+    <div className='flex flex-wrap items-center gap-2'>
+      <Button
+        onClick={() => setOpen('missing-models')}
+        variant='outline'
+        size='sm'
+      >
+        {t('Missing Models')}
+      </Button>
+      <Button onClick={() => setOpen('vendors')} variant='outline' size='sm'>
+        {t('Manage vendors')}
+      </Button>
+      <Button
+        onClick={() => setOpen('prefill-groups')}
+        variant='outline'
+        size='sm'
+      >
+        {t('Prefill Groups')}
+      </Button>
+      <Button onClick={() => setOpen('sync-wizard')} variant='outline' size='sm'>
+        {t('Sync metadata')}
+      </Button>
+      {canPrice && (
+        <Button
+          onClick={() => setOpen('price-sync')}
+          variant='outline'
+          size='sm'
+        >
+          {t('Sync pricing')}
+        </Button>
+      )}
+      <Button
+        onClick={() => {
+          setCurrentRow(null)
+          setOpen('create-model')
+        }}
+        size='sm'
+      >
         <Plus className='h-4 w-4' />
         {t('Add Model')}
       </Button>
-
-      {/* More Actions */}
-      <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant='outline' size='sm' />}>
-          <MoreHorizontal className='h-4 w-4' />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align='end' className='w-56'>
-          <DropdownMenuItem onClick={handleMissingModels}>
-            {t('Missing Models')}
-            <DropdownMenuShortcut>
-              <AlertCircle className='h-4 w-4' />
-            </DropdownMenuShortcut>
-          </DropdownMenuItem>
-
-          <DropdownMenuItem onClick={handleSync}>
-            {t('Sync Upstream')}
-            <DropdownMenuShortcut>
-              <RefreshCw className='h-4 w-4' />
-            </DropdownMenuShortcut>
-          </DropdownMenuItem>
-
-          <DropdownMenuSeparator />
-
-          <DropdownMenuItem onClick={handlePrefillGroups}>
-            {t('Prefill Groups')}
-            <DropdownMenuShortcut>
-              <List className='h-4 w-4' />
-            </DropdownMenuShortcut>
-          </DropdownMenuItem>
-
-          <DropdownMenuItem onClick={handleManageVendors}>
-            {t('Manage Vendors')}
-            <DropdownMenuShortcut>
-              <Building2 className='h-4 w-4' />
-            </DropdownMenuShortcut>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
     </div>
   )
 }

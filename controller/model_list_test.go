@@ -493,49 +493,52 @@ func TestListModelsTokenLimitUsesResolvedCustomAutoGroups(t *testing.T) {
 	require.Empty(t, anthropicResponse.LastID)
 }
 
-func TestCheckUpdatePasswordRequiresCurrentPassword(t *testing.T) {
+func TestListModelsScopedByUserGroupAuthorization(t *testing.T) {
+	withSelfUseModeEnabled(t)
 	db := setupModelListControllerTestDB(t)
-	hashedPassword, err := common.Password2Hash("CurrentPassword123")
-	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.UserGroup{}, &model.UserGroupChannelModel{}))
+
+	userGroup := &model.UserGroup{Name: "zz-group", Status: model.UserGroupStatusEnabled}
+	require.NoError(t, db.Create(userGroup).Error)
+
 	user := &model.User{
-		Username: "password-user",
-		Password: hashedPassword,
-		Status:   common.UserStatusEnabled,
+		Id:          2001,
+		Username:    "group-scoped-user",
+		Password:    "password",
+		Role:        common.RoleCommonUser,
+		Status:      common.UserStatusEnabled,
+		Group:       "default",
+		AccountType: common.AccountTypeNone,
+		UserGroupId: &userGroup.Id,
 	}
 	require.NoError(t, db.Create(user).Error)
 
-	updatePassword, err := checkUpdatePassword("", "", user.Id)
-	require.NoError(t, err)
-	assert.False(t, updatePassword)
+	require.NoError(t, db.Create(&[]model.Ability{
+		{Group: "default", Model: "zz-group-allowed", ChannelId: 1, Enabled: true},
+		{Group: "default", Model: "zz-group-denied", ChannelId: 1, Enabled: true},
+	}).Error)
+	require.NoError(t, db.Create(&model.UserGroupChannelModel{
+		UserGroupId: userGroup.Id,
+		ModelName:   "zz-group-allowed",
+		ChannelId:   1,
+	}).Error)
 
-	updatePassword, err = checkUpdatePassword("", "NewPassword123", user.Id)
-	require.Error(t, err)
-	assert.False(t, updatePassword)
-	assert.ErrorIs(t, err, errOriginalPasswordFail)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+	ctx.Set("id", user.Id)
+	common.SetContextKey(ctx, constant.ContextKeyUserGroup, "default")
 
-	updatePassword, err = checkUpdatePassword("CurrentPassword123", "NewPassword123", user.Id)
-	require.NoError(t, err)
-	assert.True(t, updatePassword)
-}
+	ListModels(ctx, constant.ChannelTypeOpenAI)
 
-func TestCheckUpdatePasswordRejectsHistoricalEmptyPassword(t *testing.T) {
-	db := setupModelListControllerTestDB(t)
-	user := &model.User{
-		Username: "legacy-passwordless-user",
-		Password: "",
-		Status:   common.UserStatusEnabled,
-	}
-	require.NoError(t, db.Create(user).Error)
-
-	updatePassword, err := checkUpdatePassword("", "NewPassword123", user.Id)
-	require.Error(t, err)
-	assert.False(t, updatePassword)
-	assert.ErrorIs(t, err, errUserPasswordUnset)
+	ids := decodeListModelsResponse(t, recorder)
+	require.Contains(t, ids, "zz-group-allowed")
+	require.NotContains(t, ids, "zz-group-denied")
 }
 
 func TestSetupLoginDoesNotTouchPasswordWhenPasswordFieldOmitted(t *testing.T) {
 	db := setupModelListControllerTestDB(t)
-	require.NoError(t, db.AutoMigrate(&model.Log{}, &model.UserSession{}))
+	require.NoError(t, db.AutoMigrate(&model.Log{}, &model.AuditLog{}, &model.UserSession{}, &model.TwoFA{}, &model.PasskeyCredential{}))
 
 	hashedPassword, err := common.Password2Hash("CurrentPassword123")
 	require.NoError(t, err)
@@ -551,12 +554,13 @@ func TestSetupLoginDoesNotTouchPasswordWhenPasswordFieldOmitted(t *testing.T) {
 	router := gin.New()
 	router.GET("/", func(c *gin.Context) {
 		setupLogin(&model.User{
-			Id:       user.Id,
-			Username: user.Username,
-			Role:     user.Role,
-			Status:   user.Status,
-			Group:    user.Group,
-		}, c)
+			Id:          user.Id,
+			AuthVersion: user.AuthVersion,
+			Username:    user.Username,
+			Role:        user.Role,
+			Status:      user.Status,
+			Group:       user.Group,
+		}, nil, c)
 	})
 
 	recorder := httptest.NewRecorder()

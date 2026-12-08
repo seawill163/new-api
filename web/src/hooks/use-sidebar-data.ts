@@ -18,25 +18,26 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import {
   Activity,
-  Box,
-  CreditCard,
+  Boxes,
+  ClipboardList,
   FileText,
   FlaskConical,
   Key,
+  KeyRound,
   LayoutDashboard,
   ListTodo,
   MessageSquare,
-  Radio,
+  Receipt,
   ServerCog,
-  Settings,
-  Ticket,
+  ShieldCheck,
   User,
   Users,
   Wallet,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { type SidebarData } from '@/components/layout/types'
+import type { SidebarData } from '@/components/layout/types'
+import { ADMIN_MENU } from '@/lib/admin-menus'
 import { ROLE } from '@/lib/roles'
 
 /**
@@ -91,6 +92,11 @@ export function useSidebarData(): SidebarData {
             icon: FileText,
           },
           {
+            title: t('Audit Logs'),
+            url: '/usage-logs/audit',
+            icon: ClipboardList,
+          },
+          {
             title: t('Task Logs'),
             url: '/usage-logs/task',
             activeUrls: ['/usage-logs/drawing'],
@@ -104,57 +110,115 @@ export function useSidebarData(): SidebarData {
         title: t('Personal'),
         items: [
           {
-            title: t('Wallet'),
+            title: '钱包充值',
             url: '/wallet',
             icon: Wallet,
+          },
+          {
+            title: '账户流水',
+            url: '/wallet/ledger',
+            activeUrls: ['/wallet/ledger'],
+            configUrls: ['/wallet'],
+            icon: Activity,
+          },
+          {
+            title: '账单开票',
+            url: '/invoices',
+            icon: Receipt,
           },
           {
             title: t('Profile'),
             url: '/profile',
             icon: User,
           },
+          {
+            title: t('Security & Access'),
+            url: '/security',
+            icon: ShieldCheck,
+          },
         ],
       },
       {
         id: 'admin',
-        title: t('Admin'),
+        title: '管理后台',
         items: [
           {
-            title: t('Channels'),
-            url: '/channels',
-            icon: Radio,
+            title: '渠道与模型',
+            url: '/admin/resources/channels',
+            activeUrls: [
+              '/admin/resources/channels',
+              '/admin/resources/models',
+              '/channels',
+              '/models',
+            ],
+            icon: Boxes,
+            requiredRole: ROLE.ADMIN,
+            menuKeys: [
+              ADMIN_MENU.RESOURCES_CHANNELS,
+              ADMIN_MENU.RESOURCES_MODELS,
+            ],
           },
           {
-            title: t('Models'),
-            url: '/models/metadata',
-            icon: Box,
-          },
-          {
-            title: t('Users'),
-            url: '/users',
+            title: '客户与授权',
+            url: '/admin/customers/users',
+            activeUrls: [
+              '/admin/customers',
+              '/admin/resources/user-groups',
+              '/user-groups',
+              '/users',
+            ],
             icon: Users,
+            requiredRole: ROLE.ADMIN,
+            menuKeys: [
+              ADMIN_MENU.CUSTOMERS_USERS,
+              ADMIN_MENU.RESOURCES_USER_GROUPS,
+            ],
           },
           {
-            title: t('Redemption Codes'),
-            url: '/redemption-codes',
-            icon: Ticket,
+            title: '财务',
+            url: '/admin/finance/topups',
+            activeUrls: [
+              '/admin/finance',
+              '/admin/billing',
+              '/admin/system/payment',
+            ],
+            icon: Wallet,
+            requiredRole: ROLE.ADMIN,
+            menuKeys: [
+              ADMIN_MENU.FINANCE_TOPUPS,
+              ADMIN_MENU.FINANCE_REDEMPTIONS,
+              ADMIN_MENU.FINANCE_PAYMENT,
+              ADMIN_MENU.BILLING_BILLS,
+              ADMIN_MENU.BILLING_INVOICES,
+            ],
           },
           {
-            title: t('Subscriptions'),
-            url: '/subscriptions',
-            icon: CreditCard,
+            title: '权限管理',
+            url: '/admin/staff/accounts',
+            activeUrls: ['/admin/staff'],
+            icon: KeyRound,
+            requiredRole: ROLE.ADMIN,
+            menuKeys: [ADMIN_MENU.STAFF_ACCOUNTS, ADMIN_MENU.STAFF_ROLES],
           },
           {
-            title: t('System Info'),
-            url: '/system-info',
+            title: '系统',
+            url: '/admin/system/settings',
+            activeUrls: [
+              '/admin/system/settings',
+              '/admin/system/email',
+              '/admin/system/legal',
+              '/admin/resources/task-plugins',
+              '/system-settings',
+              '/task-plugins',
+            ],
             icon: ServerCog,
-            requiredRole: ROLE.SUPER_ADMIN,
-          },
-          {
-            title: t('System Settings'),
-            url: '/system-settings/site',
-            activeUrls: ['/system-settings'],
-            icon: Settings,
+            requiredRole: ROLE.ADMIN,
+            menuKeys: [
+              ADMIN_MENU.SYSTEM_SETTINGS,
+              ADMIN_MENU.SYSTEM_EMAIL,
+              ADMIN_MENU.SYSTEM_LEGAL,
+              ADMIN_MENU.RESOURCES_TASK_PLUGINS,
+            ],
           },
         ],
       },

@@ -25,23 +25,21 @@ import { UsersMutateDrawer } from './components/users-mutate-drawer'
 import { UsersPrimaryButtons } from './components/users-primary-buttons'
 import { UsersProvider, useUsers } from './components/users-provider'
 import { UsersTable } from './components/users-table'
+import type { UserAccountKind } from './types'
 
-function UsersContent() {
+function UsersContent({
+  embedded,
+  title,
+}: {
+  embedded?: boolean
+  title?: string
+}) {
   const { t } = useTranslation()
   const { open, setOpen, currentRow } = useUsers()
+  const heading = title ?? t('Users')
 
-  return (
+  const dialogs = (
     <>
-      <SectionPageLayout fixedContent>
-        <SectionPageLayout.Title>{t('Users')}</SectionPageLayout.Title>
-        <SectionPageLayout.Actions>
-          <UsersPrimaryButtons />
-        </SectionPageLayout.Actions>
-        <SectionPageLayout.Content>
-          <UsersTable />
-        </SectionPageLayout.Content>
-      </SectionPageLayout>
-
       <UsersMutateDrawer
         open={open === 'create' || open === 'update'}
         onOpenChange={(isOpen) => !isOpen && setOpen(null)}
@@ -50,12 +48,49 @@ function UsersContent() {
       <UsersDeleteDialog />
     </>
   )
+
+  if (embedded) {
+    return (
+      <div className='flex h-full min-h-0 flex-col gap-3'>
+        <div className='flex justify-end'>
+          <UsersPrimaryButtons />
+        </div>
+        <div className='min-h-0 flex-1'>
+          <UsersTable />
+        </div>
+        {dialogs}
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <SectionPageLayout fixedContent>
+        <SectionPageLayout.Title>{heading}</SectionPageLayout.Title>
+        <SectionPageLayout.Actions>
+          <UsersPrimaryButtons />
+        </SectionPageLayout.Actions>
+        <SectionPageLayout.Content>
+          <UsersTable />
+        </SectionPageLayout.Content>
+      </SectionPageLayout>
+      {dialogs}
+    </>
+  )
 }
 
-export function Users() {
+export function Users({
+  embedded,
+  title,
+  accountKind,
+}: {
+  embedded?: boolean
+  title?: string
+  accountKind?: UserAccountKind
+} = {}) {
   return (
-    <UsersProvider>
-      <UsersContent />
+    <UsersProvider accountKind={accountKind}>
+      <UsersContent embedded={embedded} title={title} />
     </UsersProvider>
   )
 }

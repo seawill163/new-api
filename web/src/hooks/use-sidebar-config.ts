@@ -37,32 +37,35 @@ type SidebarModulesUserConfig = SidebarModulesAdminConfig | null
  * Default sidebar modules configuration
  */
 const DEFAULT_SIDEBAR_MODULES: SidebarModulesAdminConfig = {
+  // 浩丰以 API 网关为主，默认不展示站内游乐场/聊天
   chat: {
-    enabled: true,
-    playground: true,
-    chat: true,
+    enabled: false,
+    playground: false,
+    chat: false,
   },
   console: {
     enabled: true,
     detail: true,
     token: true,
     log: true,
+    audit: true,
     midjourney: true,
     task: true,
   },
   personal: {
     enabled: true,
     topup: true,
+    invoices: true,
     personal: true,
+    security: true,
   },
   admin: {
     enabled: true,
     channel: true,
     models: true,
-    redemption: true,
+    user_groups: true,
     user: true,
     setting: true,
-    subscription: true,
   },
 }
 
@@ -103,24 +106,54 @@ const URL_TO_CONFIG_MAP: Record<string, { section: string; module: string }> = {
   '/keys': { section: 'console', module: 'token' },
   '/usage-logs': { section: 'console', module: 'log' },
   '/usage-logs/common': { section: 'console', module: 'log' },
+  '/usage-logs/audit': { section: 'console', module: 'audit' },
   '/usage-logs/drawing': { section: 'console', module: 'midjourney' },
   '/usage-logs/task': { section: 'console', module: 'task' },
   '/wallet': { section: 'personal', module: 'topup' },
+  '/wallet/ledger': { section: 'personal', module: 'topup' },
+  '/invoices': { section: 'personal', module: 'invoices' },
   '/profile': { section: 'personal', module: 'personal' },
+  '/security': { section: 'personal', module: 'security' },
   '/channels': { section: 'admin', module: 'channel' },
+  '/admin/resources/channels': { section: 'admin', module: 'channel' },
   '/models': { section: 'admin', module: 'models' },
   '/models/metadata': { section: 'admin', module: 'models' },
   '/models/deployments': { section: 'admin', module: 'models' },
+  '/admin/resources/models': { section: 'admin', module: 'models' },
+  '/user-groups': { section: 'admin', module: 'user_groups' },
+  '/admin/resources/user-groups': { section: 'admin', module: 'user_groups' },
   '/users': { section: 'admin', module: 'user' },
-  '/redemption-codes': { section: 'admin', module: 'redemption' },
-  '/subscriptions': { section: 'admin', module: 'subscription' },
+  '/admin/customers/users': { section: 'admin', module: 'user' },
+  '/admin/customers/invoices': { section: 'admin', module: 'user' },
+  '/admin/billing/bills': { section: 'admin', module: 'user' },
+  '/admin/billing/invoices': { section: 'admin', module: 'user' },
+  '/admin/staff/accounts': { section: 'admin', module: 'user' },
+  '/admin/staff/roles': { section: 'admin', module: 'setting' },
   '/system-settings': { section: 'admin', module: 'setting' },
-  '/system-settings/site': { section: 'admin', module: 'setting' },
+  '/admin/system/settings': { section: 'admin', module: 'setting' },
+  '/admin/system/email': { section: 'admin', module: 'setting' },
+  '/admin/system/legal': { section: 'admin', module: 'setting' },
 }
 
 /**
  * Parse backend SidebarModulesAdmin configuration
  */
+function restorePersonalFinanceModules(
+  config: SidebarModulesAdminConfig
+): SidebarModulesAdminConfig {
+  const personal = config.personal
+  if (!personal) return config
+  // Legacy haofeng builds disabled topup; restore wallet + invoices entry.
+  return {
+    ...config,
+    personal: {
+      ...personal,
+      topup: true,
+      invoices: true,
+    },
+  }
+}
+
 function parseSidebarConfig(
   value: string | null | undefined
 ): SidebarModulesAdminConfig {
@@ -131,7 +164,7 @@ function parseSidebarConfig(
 
   try {
     const parsed = JSON.parse(value) as SidebarModulesAdminConfig
-    return mergeWithDefaultSidebarModules(parsed)
+    return restorePersonalFinanceModules(mergeWithDefaultSidebarModules(parsed))
   } catch {
     // eslint-disable-next-line no-console
     console.error('Failed to parse sidebar modules configuration')

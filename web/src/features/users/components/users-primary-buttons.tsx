@@ -25,18 +25,25 @@ import { useUsers } from './users-provider'
 
 export function UsersPrimaryButtons() {
   const { t } = useTranslation()
-  const { setOpen, setCurrentRow } = useUsers()
+  const { setOpen, setCurrentRow, accountKind } = useUsers()
 
   const handleCreate = () => {
     setCurrentRow(null)
     setOpen('create')
   }
 
+  const label =
+    accountKind === 'staff'
+      ? '添加管理员'
+      : accountKind === 'customer'
+        ? '添加注册用户'
+        : t('Add User')
+
   return (
     <div className='flex gap-2'>
       <Button size='sm' onClick={handleCreate}>
         <Plus className='h-4 w-4' />
-        {t('Add User')}
+        {label}
       </Button>
     </div>
   )

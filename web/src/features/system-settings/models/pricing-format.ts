@@ -18,7 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 const DISPLAY_DECIMALS = 12
 const SNAP_DECIMALS = 8
-const SNAP_EPSILON = 1e-12
+// FX multiply (e.g. 0.4 * 7) leaves ~1e-15–1e-13 noise; keep tolerance loose.
+const SNAP_EPSILON = 1e-9
 
 function toNumberOrNull(value: unknown): number | null {
   if (
@@ -40,7 +41,10 @@ function roundToDecimals(value: number, decimals: number): number {
 }
 
 function snapFloatDrift(value: number): number {
-  const tolerance = Math.max(SNAP_EPSILON, Math.abs(value) * Number.EPSILON * 8)
+  const tolerance = Math.max(
+    SNAP_EPSILON,
+    Math.abs(value) * Number.EPSILON * 32
+  )
 
   for (let decimals = 0; decimals <= SNAP_DECIMALS; decimals += 1) {
     const rounded = roundToDecimals(value, decimals)
@@ -49,7 +53,7 @@ function snapFloatDrift(value: number): number {
     }
   }
 
-  return value
+  return roundToDecimals(value, SNAP_DECIMALS)
 }
 
 export function formatPricingNumber(value: unknown): string {

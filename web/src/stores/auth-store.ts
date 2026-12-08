@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { create } from 'zustand'
 
+import type { LoginChallenge } from '@/features/auth/secure-verification/types'
 import type { AdminCapabilities } from '@/lib/admin-permissions'
 
 export type UserPermissions = {
@@ -27,15 +28,21 @@ export type UserPermissions = {
 }
 
 export interface AuthUser {
+  has_password?: boolean
   id: number
   username: string
   display_name?: string
   email?: string
   role: number
   status?: number
+  admin_role_id?: number | null
+  /** 浩丰：自定义角色勾选的管理台菜单 key；超管为全部 */
+  menus?: string[]
   group?: string
   quota?: number
+  quota_cny?: number
   used_quota?: number
+  used_quota_cny?: number
   request_count?: number
   aff_code?: string
   aff_count?: number
@@ -76,17 +83,24 @@ export interface AuthBundle {
 
 export type AuthBootstrapState = 'idle' | 'checking' | 'complete'
 
+export interface PendingLoginVerification {
+  challenge: LoginChallenge
+  redirectTo?: string
+}
+
 interface AuthState {
   auth: {
     user: AuthUser | null
     accessToken: string | null
     accessExpiresAt: number | null
     session: LoginSession | null
-    pending2FAFlowToken: string | null
+    pendingLoginVerification: PendingLoginVerification | null
     bootstrapState: AuthBootstrapState
     setBundle: (bundle: AuthBundle) => void
     setUser: (user: AuthUser | null) => void
-    setPending2FAFlowToken: (flowToken: string | null) => void
+    setPendingLoginVerification: (
+      pending: PendingLoginVerification | null
+    ) => void
     setBootstrapState: (bootstrapState: AuthBootstrapState) => void
     reset: (bootstrapState?: AuthBootstrapState) => void
   }
@@ -98,7 +112,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
     accessToken: null,
     accessExpiresAt: null,
     session: null,
-    pending2FAFlowToken: null,
+    pendingLoginVerification: null,
     bootstrapState: 'idle',
     setBundle: (bundle) =>
       set((state) => ({
@@ -109,19 +123,26 @@ export const useAuthStore = create<AuthState>()((set) => ({
           accessToken: bundle.access_token,
           accessExpiresAt: bundle.access_expires_at,
           session: bundle.session,
-          pending2FAFlowToken: null,
+          pendingLoginVerification: null,
           bootstrapState: 'complete',
         },
       })),
     setUser: (user) =>
       set((state) => ({
         ...state,
-        auth: { ...state.auth, user },
+        auth: {
+          ...state.auth,
+          user,
+          pendingLoginVerification:
+            state.auth.user?.id === user?.id
+              ? state.auth.pendingLoginVerification
+              : null,
+        },
       })),
-    setPending2FAFlowToken: (pending2FAFlowToken) =>
+    setPendingLoginVerification: (pendingLoginVerification) =>
       set((state) => ({
         ...state,
-        auth: { ...state.auth, pending2FAFlowToken },
+        auth: { ...state.auth, pendingLoginVerification },
       })),
     setBootstrapState: (bootstrapState) =>
       set((state) => ({
@@ -137,7 +158,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
           accessToken: null,
           accessExpiresAt: null,
           session: null,
-          pending2FAFlowToken: null,
+          pendingLoginVerification: null,
           bootstrapState,
         },
       })),

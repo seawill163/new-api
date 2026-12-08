@@ -34,6 +34,12 @@ type BaseNavItem = {
    * `useSidebarView`). Route-level guards still enforce access independently.
    */
   requiredRole?: number
+  /**
+   * 浩丰：自定义角色菜单 key；有值时需 user.menus 包含该 key（超管全开）。
+   */
+  menuKey?: string
+  /** 任一命中即可显示（用于一级入口对应多个 Tab） */
+  menuKeys?: string[]
 }
 
 /**

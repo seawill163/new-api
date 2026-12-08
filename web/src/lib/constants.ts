@@ -21,8 +21,9 @@ For commercial licensing, please contact support@quantumnous.com
  */
 
 // System Configuration Defaults
-export const DEFAULT_SYSTEM_NAME = 'New API'
-export const DEFAULT_LOGO = '/logo.png'
+export const DEFAULT_SYSTEM_NAME = '浩丰智能'
+export const DEFAULT_LOGO =
+  'https://maas-1.tos-cn-beijing.volces.com/exports/site-brand/2026/08/14/1786696013544_1272b29c8ffce66a0b583bc53245f249%5B1%5D.png'
 
 // LocalStorage Keys
 export const STORAGE_KEYS = {

@@ -1,6 +1,8 @@
 package controller
 
 import (
+	"maps"
+
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
@@ -33,17 +35,51 @@ func filterPricingByUsableGroups(pricing []model.Pricing, usableGroup map[string
 	return filtered
 }
 
+// applyCustomerDiscounts overlays per-request supplier rates:
+// user-group override / account flat / hand-filled customer discount / Default.
+func applyCustomerDiscounts(pricing []model.Pricing, userId int) []model.Pricing {
+	if len(pricing) == 0 {
+		return pricing
+	}
+	out := make([]model.Pricing, len(pricing))
+	copy(out, pricing)
+	for i := range out {
+		out[i].ModelGroups = nil
+		if len(out[i].Suppliers) == 0 {
+			continue
+		}
+		suppliers := make([]model.PricingSupplier, 0, len(out[i].Suppliers))
+		for _, supplier := range out[i].Suppliers {
+			rate := model.ResolveChannelDefaultDiscount(out[i].ModelName, supplier.ChannelId)
+			if userId > 0 {
+				resolved, ok, err := model.ResolveModelDiscountRate(
+					userId, out[i].ModelName, supplier.ChannelId,
+				)
+				if err == nil && ok {
+					rate = resolved
+				} else if err == nil && !ok {
+					continue
+				}
+			}
+			supplier.CustomerDiscount = rate
+			suppliers = append(suppliers, supplier)
+		}
+		out[i].Suppliers = suppliers
+	}
+	return out
+}
+
 func GetPricing(c *gin.Context) {
 	pricing := model.GetPricing()
 	userId, exists := c.Get("id")
 	usableGroup := map[string]string{}
 	groupRatio := map[string]float64{}
-	for s, f := range ratio_setting.GetGroupRatioCopy() {
-		groupRatio[s] = f
-	}
+	maps.Copy(groupRatio, ratio_setting.GetGroupRatioCopy())
 	var group string
+	uid := 0
 	if exists {
-		user, err := model.GetUserCache(userId.(int))
+		uid = userId.(int)
+		user, err := model.GetUserCache(uid)
 		if err == nil {
 			group = user.Group
 			for g := range groupRatio {
@@ -57,6 +93,7 @@ func GetPricing(c *gin.Context) {
 
 	usableGroup = service.GetUserUsableGroups(group)
 	pricing = filterPricingByUsableGroups(pricing, usableGroup)
+	pricing = applyCustomerDiscounts(pricing, uid)
 	// check groupRatio contains usableGroup
 	for group := range ratio_setting.GetGroupRatioCopy() {
 		if _, ok := usableGroup[group]; !ok {
@@ -80,22 +117,13 @@ func ResetModelRatio(c *gin.Context) {
 	defaultStr := ratio_setting.DefaultModelRatio2JSONString()
 	err := model.UpdateOption("ModelRatio", defaultStr)
 	if err != nil {
-		c.JSON(200, gin.H{
-			"success": false,
-			"message": err.Error(),
-		})
+		common.ApiError(c, err)
 		return
 	}
 	err = ratio_setting.UpdateModelRatioByJSONString(defaultStr)
 	if err != nil {
-		c.JSON(200, gin.H{
-			"success": false,
-			"message": err.Error(),
-		})
+		common.ApiError(c, err)
 		return
 	}
-	c.JSON(200, gin.H{
-		"success": true,
-		"message": "重置模型倍率成功",
-	})
+	common.ApiSuccessT(c, "Model ratios reset", nil)
 }

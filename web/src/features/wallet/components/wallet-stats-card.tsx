@@ -21,7 +21,8 @@ import { useTranslation } from 'react-i18next'
 
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatQuota } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { formatNativeWalletQuota } from '@/lib/format'
 
 import type { UserWalletData } from '../types'
 
@@ -34,12 +35,11 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
   const { t } = useTranslation()
   if (props.loading) {
     return (
-      <div className='grid grid-cols-3 divide-x rounded-lg border'>
-        {['balance', 'usage', 'requests'].map((key) => (
-          <div key={key} className='min-w-0 px-2.5 py-2.5 sm:px-5 sm:py-4'>
-            <Skeleton className='h-3.5 w-full' />
-            <Skeleton className='mt-2 h-6 w-full sm:h-7' />
-            <Skeleton className='mt-1.5 hidden h-3.5 w-24 md:block' />
+      <div className='grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-4'>
+        {['usd', 'cny', 'usage', 'requests'].map((key) => (
+          <div key={key} className='bg-background min-w-0 px-3 py-3 sm:px-4 sm:py-3.5'>
+            <Skeleton className='h-3.5 w-20' />
+            <Skeleton className='mt-2 h-7 w-28' />
           </div>
         ))}
       </div>
@@ -47,27 +47,41 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
   }
 
   const stats: {
+    key: string
     label: string
     value: string
     description: string
     icon: typeof WalletCards
     tone: IconBadgeTone
+    emphasize?: boolean
   }[] = [
     {
-      label: t('Current Balance'),
-      value: formatQuota(props.user?.quota ?? 0),
-      description: t('Remaining quota'),
+      key: 'usd',
+      label: t('USD Balance'),
+      value: formatNativeWalletQuota(props.user?.quota ?? 0, 'USD'),
+      description: t('Charged for USD-priced models'),
       icon: WalletCards,
       tone: 'success',
     },
     {
+      key: 'cny',
+      label: t('CNY Balance'),
+      value: formatNativeWalletQuota(props.user?.quota_cny ?? 0, 'CNY'),
+      description: '充值入账至此钱包',
+      icon: WalletCards,
+      tone: 'chart-4',
+      emphasize: true,
+    },
+    {
+      key: 'usage',
       label: t('Total Usage'),
-      value: formatQuota(props.user?.used_quota ?? 0),
-      description: t('Total consumed quota'),
+      value: `${formatNativeWalletQuota(props.user?.used_quota ?? 0, 'USD')} / ${formatNativeWalletQuota(props.user?.used_quota_cny ?? 0, 'CNY')}`,
+      description: t('USD / CNY consumed'),
       icon: BarChart3,
       tone: 'info',
     },
     {
+      key: 'requests',
       label: t('API Requests'),
       value: (props.user?.request_count ?? 0).toLocaleString(),
       description: t('Total requests made'),
@@ -77,10 +91,16 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
   ]
 
   return (
-    <div className='grid grid-cols-3 divide-x rounded-lg border'>
+    <div className='grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-4'>
       {stats.map((item) => (
-        <div key={item.label} className='min-w-0 px-2.5 py-2.5 sm:px-5 sm:py-4'>
-          <div className='flex items-center gap-1.5 sm:gap-2.5'>
+        <div
+          key={item.key}
+          className={cn(
+            'bg-background min-w-0 px-3 py-3 sm:px-4 sm:py-3.5',
+            item.emphasize && 'bg-muted/30'
+          )}
+        >
+          <div className='flex items-center gap-1.5 sm:gap-2'>
             <IconBadge tone={item.tone} size='stat'>
               <item.icon />
             </IconBadge>
@@ -88,11 +108,10 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
               {item.label}
             </div>
           </div>
-
-          <div className='text-foreground mt-1.5 font-mono text-sm font-bold tracking-tight break-all tabular-nums sm:mt-2.5 sm:text-2xl'>
+          <div className='text-foreground mt-1.5 font-mono text-lg font-bold tracking-tight break-all tabular-nums sm:text-xl'>
             {item.value}
           </div>
-          <div className='text-muted-foreground/60 mt-1 hidden text-xs md:block'>
+          <div className='text-muted-foreground mt-0.5 truncate text-[11px] sm:text-xs'>
             {item.description}
           </div>
         </div>

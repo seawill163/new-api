@@ -12,7 +12,7 @@ import (
 
 var StartTime = time.Now().Unix() // unit: second
 var Version = "v0.0.0"            // this hard coding will be replaced automatically when building, no need to manually change
-var SystemName = "New API"
+var SystemName = "浩丰智能"
 var Footer = ""
 var Logo = ""
 var TopUpLink = ""
@@ -35,6 +35,11 @@ var DefaultCollapseSidebar = false // default value of collapse sidebar
 var SessionSecret = uuid.New().String()
 var CryptoSecret = uuid.New().String()
 var SessionCookieSecure = false
+
+// DefaultLanguage is the DEFAULT_LANGUAGE environment variable: the language of
+// server log lines and of text for a reader who states no language: en, zh-CN
+// or zh-TW. English when empty.
+var DefaultLanguage string
 var SessionCookieTrustedURLs []string
 
 const (
@@ -60,6 +65,7 @@ var ItemsPerPage = 10
 var MaxRecentItems = 1000
 
 var PasswordLoginEnabled = true
+var PasswordLoginEncryptionEnabled = false
 var PasswordRegisterEnabled = true
 var EmailVerificationEnabled = false
 var GitHubOAuthEnabled = false
@@ -85,10 +91,15 @@ var EmailDomainWhitelist = []string{
 var EmailLoginAuthServerList = []string{
 	"smtp.sendcloud.net",
 	"smtp.azurecomm.net",
+	"smtp.qiye.aliyun.com", // 阿里企业邮箱
 }
 
 var DebugEnabled bool
 var MemoryCacheEnabled bool
+
+// TimelineLogEnabled 控制是否为每个 relay 请求写一份六段耗时明细日志。
+// 默认关闭，通过环境变量 RELAY_TIMELINE_LOG_ENABLED=true 开启。
+var TimelineLogEnabled bool
 
 var LogConsumeEnabled = true
 
@@ -104,6 +115,15 @@ var SMTPForceAuthLogin = false
 var SMTPAccount = ""
 var SMTPFrom = ""
 var SMTPToken = ""
+
+// Volcengine TOS (S3-compatible object storage) — configured via system options.
+var TOSAccessKeyId = ""
+var TOSSecret = ""
+var TOSRegion = "cn-beijing"
+var TOSEndpoint = "tos-cn-beijing.volces.com"
+var TOSBucket = ""
+var TOSPublicRead = true
+var TOSPresignExpires = 600
 
 var GitHubClientId = ""
 var GitHubClientSecret = ""
@@ -127,7 +147,11 @@ var QuotaForInvitee = 0
 var ChannelDisableThreshold = 5.0
 var AutomaticDisableChannelEnabled = false
 var AutomaticEnableChannelEnabled = false
+var QuotaRemindEnabled = true
 var QuotaRemindThreshold = 1000
+
+// PreConsumedQuota is retained for old option clients; token reservations now
+// use quota_setting.pre_consume_multiplier and the estimated input cost.
 var PreConsumedQuota = 500
 
 var RetryTimes = 0
@@ -162,6 +186,16 @@ var BatchUpdateInterval int
 var RelayTimeout int // unit is second
 
 var RelayIdleConnTimeout int // unit is second
+
+// RelayResponseHeaderTimeout limits how long the relay transport waits for the
+// upstream response headers after the request has been fully written.
+// 0 disables it (previous behaviour: wait forever).
+//
+// Note this is NOT the same as RelayTimeout (http.Client.Timeout), which covers
+// the whole response read and therefore breaks legitimate long streaming calls.
+// ResponseHeaderTimeout only bounds the wait for the response headers; once the
+// headers arrive, streaming is unaffected.
+var RelayResponseHeaderTimeout int // unit is second
 var RelayMaxIdleConns int
 var RelayMaxIdleConnsPerHost int
 
@@ -178,7 +212,7 @@ const (
 const (
 	RoleGuestUser  = 0
 	RoleCommonUser = 1
-	RoleAdminUser  = 10
+	RoleAdminUser  = 10 // 后台人员壳；具体菜单看 admin_role_id
 	RoleRootUser   = 100
 )
 
@@ -204,6 +238,10 @@ var (
 	GlobalWebRateLimitNum      int
 	GlobalWebRateLimitDuration int64
 
+	GlobalStaticRateLimitEnable   bool
+	GlobalStaticRateLimitNum      int
+	GlobalStaticRateLimitDuration int64
+
 	CriticalRateLimitEnable   bool
 	CriticalRateLimitNum            = 20
 	CriticalRateLimitDuration int64 = 20 * 60
@@ -218,6 +256,18 @@ var (
 	SearchRateLimitEnable         = true
 	SearchRateLimitNum            = 10
 	SearchRateLimitDuration int64 = 60
+
+	// Password-login anti-abuse (independent from CriticalRateLimit)
+	LoginIPRateLimitEnable         = true
+	LoginIPRateLimitNum            = 15
+	LoginIPRateLimitDuration int64 = 15 * 60
+
+	LoginCaptchaRateLimitEnable         = true
+	LoginCaptchaRateLimitNum            = 30
+	LoginCaptchaRateLimitDuration int64 = 15 * 60
+
+	LoginAccountFailMax            = 8
+	LoginAccountFailDuration int64 = 15 * 60
 )
 
 var RateLimitKeyExpirationDuration = 20 * time.Minute

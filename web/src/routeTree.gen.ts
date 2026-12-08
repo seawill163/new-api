@@ -26,6 +26,7 @@ import { Route as errors403RouteImport } from './routes/(errors)/403'
 import { Route as errors404RouteImport } from './routes/(errors)/404'
 import { Route as errors500RouteImport } from './routes/(errors)/500'
 import { Route as errors503RouteImport } from './routes/(errors)/503'
+import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as AuthenticatedChat2linkRouteImport } from './routes/_authenticated/chat2link'
 import { Route as AuthenticatedSystemSettingsRouteRouteImport } from './routes/_authenticated/system-settings/route'
 import { Route as AboutIndexRouteImport } from './routes/about/index'
@@ -39,34 +40,41 @@ import { Route as AuthenticatedChatChatIdRouteImport } from './routes/_authentic
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
 import { Route as AuthenticatedDashboardSectionRouteImport } from './routes/_authenticated/dashboard/$section'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
+import { Route as AuthenticatedInvoicesIndexRouteImport } from './routes/_authenticated/invoices/index'
 import { Route as AuthenticatedKeysIndexRouteImport } from './routes/_authenticated/keys/index'
+import { Route as AuthenticatedModelGroupsIndexRouteImport } from './routes/_authenticated/model-groups/index'
 import { Route as AuthenticatedModelsIndexRouteImport } from './routes/_authenticated/models/index'
 import { Route as AuthenticatedModelsSectionRouteImport } from './routes/_authenticated/models/$section'
 import { Route as AuthenticatedPlaygroundIndexRouteImport } from './routes/_authenticated/playground/index'
 import { Route as AuthenticatedProfileIndexRouteImport } from './routes/_authenticated/profile/index'
-import { Route as AuthenticatedRedemptionCodesIndexRouteImport } from './routes/_authenticated/redemption-codes/index'
-import { Route as AuthenticatedSubscriptionsIndexRouteImport } from './routes/_authenticated/subscriptions/index'
-import { Route as AuthenticatedSystemInfoIndexRouteImport } from './routes/_authenticated/system-info/index'
-import { Route as AuthenticatedSystemSettingsIndexRouteImport } from './routes/_authenticated/system-settings/index'
+import { Route as AuthenticatedSecurityIndexRouteImport } from './routes/_authenticated/security/index'
+import { Route as AuthenticatedTaskPluginsIndexRouteImport } from './routes/_authenticated/task-plugins/index'
 import { Route as AuthenticatedUsageLogsIndexRouteImport } from './routes/_authenticated/usage-logs/index'
 import { Route as AuthenticatedUsageLogsSectionRouteImport } from './routes/_authenticated/usage-logs/$section'
+import { Route as AuthenticatedUsageLogsAuditRouteImport } from './routes/_authenticated/usage-logs/audit'
 import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authenticated/users/index'
 import { Route as AuthenticatedWalletIndexRouteImport } from './routes/_authenticated/wallet/index'
+import { Route as AuthenticatedWalletLedgerRouteImport } from './routes/_authenticated/wallet/ledger'
 import { Route as PricingModelIdIndexRouteImport } from './routes/pricing/$modelId/index'
-import { Route as AuthenticatedSystemSettingsAuthIndexRouteImport } from './routes/_authenticated/system-settings/auth/index'
-import { Route as AuthenticatedSystemSettingsAuthSectionRouteImport } from './routes/_authenticated/system-settings/auth/$section'
-import { Route as AuthenticatedSystemSettingsBillingIndexRouteImport } from './routes/_authenticated/system-settings/billing/index'
-import { Route as AuthenticatedSystemSettingsBillingSectionRouteImport } from './routes/_authenticated/system-settings/billing/$section'
-import { Route as AuthenticatedSystemSettingsContentIndexRouteImport } from './routes/_authenticated/system-settings/content/index'
-import { Route as AuthenticatedSystemSettingsContentSectionRouteImport } from './routes/_authenticated/system-settings/content/$section'
-import { Route as AuthenticatedSystemSettingsModelsIndexRouteImport } from './routes/_authenticated/system-settings/models/index'
-import { Route as AuthenticatedSystemSettingsModelsSectionRouteImport } from './routes/_authenticated/system-settings/models/$section'
-import { Route as AuthenticatedSystemSettingsOperationsIndexRouteImport } from './routes/_authenticated/system-settings/operations/index'
-import { Route as AuthenticatedSystemSettingsOperationsSectionRouteImport } from './routes/_authenticated/system-settings/operations/$section'
-import { Route as AuthenticatedSystemSettingsSecurityIndexRouteImport } from './routes/_authenticated/system-settings/security/index'
-import { Route as AuthenticatedSystemSettingsSecuritySectionRouteImport } from './routes/_authenticated/system-settings/security/$section'
-import { Route as AuthenticatedSystemSettingsSiteIndexRouteImport } from './routes/_authenticated/system-settings/site/index'
-import { Route as AuthenticatedSystemSettingsSiteSectionRouteImport } from './routes/_authenticated/system-settings/site/$section'
+import { Route as AuthenticatedAdminBillingBillsRouteImport } from './routes/_authenticated/admin/billing/bills'
+import { Route as AuthenticatedAdminBillingInvoicesRouteImport } from './routes/_authenticated/admin/billing/invoices'
+import { Route as AuthenticatedAdminBillingRedemptionsRouteImport } from './routes/_authenticated/admin/billing/redemptions'
+import { Route as AuthenticatedAdminBillingTopupsRouteImport } from './routes/_authenticated/admin/billing/topups'
+import { Route as AuthenticatedAdminCustomersInvoicesRouteImport } from './routes/_authenticated/admin/customers/invoices'
+import { Route as AuthenticatedAdminCustomersUsersRouteImport } from './routes/_authenticated/admin/customers/users'
+import { Route as AuthenticatedAdminFinanceRedemptionsRouteImport } from './routes/_authenticated/admin/finance/redemptions'
+import { Route as AuthenticatedAdminFinanceTopupsRouteImport } from './routes/_authenticated/admin/finance/topups'
+import { Route as AuthenticatedAdminResourcesChannelsRouteImport } from './routes/_authenticated/admin/resources/channels'
+import { Route as AuthenticatedAdminResourcesModelGroupsRouteImport } from './routes/_authenticated/admin/resources/model-groups'
+import { Route as AuthenticatedAdminResourcesModelsRouteImport } from './routes/_authenticated/admin/resources/models'
+import { Route as AuthenticatedAdminResourcesTaskPluginsRouteImport } from './routes/_authenticated/admin/resources/task-plugins'
+import { Route as AuthenticatedAdminResourcesUserGroupsRouteImport } from './routes/_authenticated/admin/resources/user-groups'
+import { Route as AuthenticatedAdminStaffAccountsRouteImport } from './routes/_authenticated/admin/staff/accounts'
+import { Route as AuthenticatedAdminStaffRolesRouteImport } from './routes/_authenticated/admin/staff/roles'
+import { Route as AuthenticatedAdminSystemEmailRouteImport } from './routes/_authenticated/admin/system/email'
+import { Route as AuthenticatedAdminSystemLegalRouteImport } from './routes/_authenticated/admin/system/legal'
+import { Route as AuthenticatedAdminSystemPaymentRouteImport } from './routes/_authenticated/admin/system/payment'
+import { Route as AuthenticatedAdminSystemSettingsRouteImport } from './routes/_authenticated/admin/system/settings'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -151,6 +159,11 @@ const errors503Route = errors503RouteImport.update({
   path: '/503',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminRouteRoute = AuthenticatedAdminRouteRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedChat2linkRoute = AuthenticatedChat2linkRouteImport.update({
   id: '/chat2link',
   path: '/chat2link',
@@ -221,11 +234,23 @@ const AuthenticatedErrorsErrorRoute =
     path: '/errors/$error',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedInvoicesIndexRoute =
+  AuthenticatedInvoicesIndexRouteImport.update({
+    id: '/invoices/',
+    path: '/invoices/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedKeysIndexRoute = AuthenticatedKeysIndexRouteImport.update({
   id: '/keys/',
   path: '/keys/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedModelGroupsIndexRoute =
+  AuthenticatedModelGroupsIndexRouteImport.update({
+    id: '/model-groups/',
+    path: '/model-groups/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedModelsIndexRoute =
   AuthenticatedModelsIndexRouteImport.update({
     id: '/models/',
@@ -250,29 +275,17 @@ const AuthenticatedProfileIndexRoute =
     path: '/profile/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedRedemptionCodesIndexRoute =
-  AuthenticatedRedemptionCodesIndexRouteImport.update({
-    id: '/redemption-codes/',
-    path: '/redemption-codes/',
+const AuthenticatedSecurityIndexRoute =
+  AuthenticatedSecurityIndexRouteImport.update({
+    id: '/security/',
+    path: '/security/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedSubscriptionsIndexRoute =
-  AuthenticatedSubscriptionsIndexRouteImport.update({
-    id: '/subscriptions/',
-    path: '/subscriptions/',
+const AuthenticatedTaskPluginsIndexRoute =
+  AuthenticatedTaskPluginsIndexRouteImport.update({
+    id: '/task-plugins/',
+    path: '/task-plugins/',
     getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedSystemInfoIndexRoute =
-  AuthenticatedSystemInfoIndexRouteImport.update({
-    id: '/system-info/',
-    path: '/system-info/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedSystemSettingsIndexRoute =
-  AuthenticatedSystemSettingsIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
   } as any)
 const AuthenticatedUsageLogsIndexRoute =
   AuthenticatedUsageLogsIndexRouteImport.update({
@@ -286,6 +299,12 @@ const AuthenticatedUsageLogsSectionRoute =
     path: '/usage-logs/$section',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedUsageLogsAuditRoute =
+  AuthenticatedUsageLogsAuditRouteImport.update({
+    id: '/usage-logs/audit',
+    path: '/usage-logs/audit',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedUsersIndexRoute = AuthenticatedUsersIndexRouteImport.update({
   id: '/users/',
   path: '/users/',
@@ -297,101 +316,138 @@ const AuthenticatedWalletIndexRoute =
     path: '/wallet/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedWalletLedgerRoute =
+  AuthenticatedWalletLedgerRouteImport.update({
+    id: '/wallet/ledger',
+    path: '/wallet/ledger',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const PricingModelIdIndexRoute = PricingModelIdIndexRouteImport.update({
   id: '/pricing/$modelId/',
   path: '/pricing/$modelId/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedSystemSettingsAuthIndexRoute =
-  AuthenticatedSystemSettingsAuthIndexRouteImport.update({
-    id: '/auth/',
-    path: '/auth/',
-    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+const AuthenticatedAdminBillingBillsRoute =
+  AuthenticatedAdminBillingBillsRouteImport.update({
+    id: '/billing/bills',
+    path: '/billing/bills',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
-const AuthenticatedSystemSettingsAuthSectionRoute =
-  AuthenticatedSystemSettingsAuthSectionRouteImport.update({
-    id: '/auth/$section',
-    path: '/auth/$section',
-    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+const AuthenticatedAdminBillingInvoicesRoute =
+  AuthenticatedAdminBillingInvoicesRouteImport.update({
+    id: '/billing/invoices',
+    path: '/billing/invoices',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
-const AuthenticatedSystemSettingsBillingIndexRoute =
-  AuthenticatedSystemSettingsBillingIndexRouteImport.update({
-    id: '/billing/',
-    path: '/billing/',
-    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+const AuthenticatedAdminBillingRedemptionsRoute =
+  AuthenticatedAdminBillingRedemptionsRouteImport.update({
+    id: '/billing/redemptions',
+    path: '/billing/redemptions',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
-const AuthenticatedSystemSettingsBillingSectionRoute =
-  AuthenticatedSystemSettingsBillingSectionRouteImport.update({
-    id: '/billing/$section',
-    path: '/billing/$section',
-    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+const AuthenticatedAdminBillingTopupsRoute =
+  AuthenticatedAdminBillingTopupsRouteImport.update({
+    id: '/billing/topups',
+    path: '/billing/topups',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
-const AuthenticatedSystemSettingsContentIndexRoute =
-  AuthenticatedSystemSettingsContentIndexRouteImport.update({
-    id: '/content/',
-    path: '/content/',
-    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+const AuthenticatedAdminCustomersInvoicesRoute =
+  AuthenticatedAdminCustomersInvoicesRouteImport.update({
+    id: '/customers/invoices',
+    path: '/customers/invoices',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
-const AuthenticatedSystemSettingsContentSectionRoute =
-  AuthenticatedSystemSettingsContentSectionRouteImport.update({
-    id: '/content/$section',
-    path: '/content/$section',
-    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+const AuthenticatedAdminCustomersUsersRoute =
+  AuthenticatedAdminCustomersUsersRouteImport.update({
+    id: '/customers/users',
+    path: '/customers/users',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
-const AuthenticatedSystemSettingsModelsIndexRoute =
-  AuthenticatedSystemSettingsModelsIndexRouteImport.update({
-    id: '/models/',
-    path: '/models/',
-    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+const AuthenticatedAdminFinanceRedemptionsRoute =
+  AuthenticatedAdminFinanceRedemptionsRouteImport.update({
+    id: '/finance/redemptions',
+    path: '/finance/redemptions',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
-const AuthenticatedSystemSettingsModelsSectionRoute =
-  AuthenticatedSystemSettingsModelsSectionRouteImport.update({
-    id: '/models/$section',
-    path: '/models/$section',
-    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+const AuthenticatedAdminFinanceTopupsRoute =
+  AuthenticatedAdminFinanceTopupsRouteImport.update({
+    id: '/finance/topups',
+    path: '/finance/topups',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
-const AuthenticatedSystemSettingsOperationsIndexRoute =
-  AuthenticatedSystemSettingsOperationsIndexRouteImport.update({
-    id: '/operations/',
-    path: '/operations/',
-    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+const AuthenticatedAdminResourcesChannelsRoute =
+  AuthenticatedAdminResourcesChannelsRouteImport.update({
+    id: '/resources/channels',
+    path: '/resources/channels',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
-const AuthenticatedSystemSettingsOperationsSectionRoute =
-  AuthenticatedSystemSettingsOperationsSectionRouteImport.update({
-    id: '/operations/$section',
-    path: '/operations/$section',
-    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+const AuthenticatedAdminResourcesModelGroupsRoute =
+  AuthenticatedAdminResourcesModelGroupsRouteImport.update({
+    id: '/resources/model-groups',
+    path: '/resources/model-groups',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
-const AuthenticatedSystemSettingsSecurityIndexRoute =
-  AuthenticatedSystemSettingsSecurityIndexRouteImport.update({
-    id: '/security/',
-    path: '/security/',
-    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+const AuthenticatedAdminResourcesModelsRoute =
+  AuthenticatedAdminResourcesModelsRouteImport.update({
+    id: '/resources/models',
+    path: '/resources/models',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
-const AuthenticatedSystemSettingsSecuritySectionRoute =
-  AuthenticatedSystemSettingsSecuritySectionRouteImport.update({
-    id: '/security/$section',
-    path: '/security/$section',
-    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+const AuthenticatedAdminResourcesTaskPluginsRoute =
+  AuthenticatedAdminResourcesTaskPluginsRouteImport.update({
+    id: '/resources/task-plugins',
+    path: '/resources/task-plugins',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
-const AuthenticatedSystemSettingsSiteIndexRoute =
-  AuthenticatedSystemSettingsSiteIndexRouteImport.update({
-    id: '/site/',
-    path: '/site/',
-    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+const AuthenticatedAdminResourcesUserGroupsRoute =
+  AuthenticatedAdminResourcesUserGroupsRouteImport.update({
+    id: '/resources/user-groups',
+    path: '/resources/user-groups',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
-const AuthenticatedSystemSettingsSiteSectionRoute =
-  AuthenticatedSystemSettingsSiteSectionRouteImport.update({
-    id: '/site/$section',
-    path: '/site/$section',
-    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+const AuthenticatedAdminStaffAccountsRoute =
+  AuthenticatedAdminStaffAccountsRouteImport.update({
+    id: '/staff/accounts',
+    path: '/staff/accounts',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminStaffRolesRoute =
+  AuthenticatedAdminStaffRolesRouteImport.update({
+    id: '/staff/roles',
+    path: '/staff/roles',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminSystemEmailRoute =
+  AuthenticatedAdminSystemEmailRouteImport.update({
+    id: '/system/email',
+    path: '/system/email',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminSystemLegalRoute =
+  AuthenticatedAdminSystemLegalRouteImport.update({
+    id: '/system/legal',
+    path: '/system/legal',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminSystemPaymentRoute =
+  AuthenticatedAdminSystemPaymentRouteImport.update({
+    id: '/system/payment',
+    path: '/system/payment',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminSystemSettingsRoute =
+  AuthenticatedAdminSystemSettingsRouteImport.update({
+    id: '/system/settings',
+    path: '/system/settings',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/user-agreement': typeof UserAgreementRoute
-  '/system-settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
+  '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
+  '/system-settings': typeof AuthenticatedSystemSettingsRouteRoute
   '/forgot-password': typeof authForgotPasswordRoute
   '/oauth': typeof authOauthRoute
   '/otp': typeof authOtpRoute
@@ -416,39 +472,48 @@ export interface FileRoutesByFullPath {
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/models/$section': typeof AuthenticatedModelsSectionRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
+  '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/wallet/ledger': typeof AuthenticatedWalletLedgerRoute
   '/channels/': typeof AuthenticatedChannelsIndexRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
+  '/invoices/': typeof AuthenticatedInvoicesIndexRoute
   '/keys/': typeof AuthenticatedKeysIndexRoute
+  '/model-groups/': typeof AuthenticatedModelGroupsIndexRoute
   '/models/': typeof AuthenticatedModelsIndexRoute
   '/playground/': typeof AuthenticatedPlaygroundIndexRoute
   '/profile/': typeof AuthenticatedProfileIndexRoute
-  '/redemption-codes/': typeof AuthenticatedRedemptionCodesIndexRoute
-  '/subscriptions/': typeof AuthenticatedSubscriptionsIndexRoute
-  '/system-info/': typeof AuthenticatedSystemInfoIndexRoute
-  '/system-settings/': typeof AuthenticatedSystemSettingsIndexRoute
+  '/security/': typeof AuthenticatedSecurityIndexRoute
+  '/task-plugins/': typeof AuthenticatedTaskPluginsIndexRoute
   '/usage-logs/': typeof AuthenticatedUsageLogsIndexRoute
   '/users/': typeof AuthenticatedUsersIndexRoute
   '/wallet/': typeof AuthenticatedWalletIndexRoute
   '/pricing/$modelId/': typeof PricingModelIdIndexRoute
-  '/system-settings/auth/$section': typeof AuthenticatedSystemSettingsAuthSectionRoute
-  '/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
-  '/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
-  '/system-settings/models/$section': typeof AuthenticatedSystemSettingsModelsSectionRoute
-  '/system-settings/operations/$section': typeof AuthenticatedSystemSettingsOperationsSectionRoute
-  '/system-settings/security/$section': typeof AuthenticatedSystemSettingsSecuritySectionRoute
-  '/system-settings/site/$section': typeof AuthenticatedSystemSettingsSiteSectionRoute
-  '/system-settings/auth/': typeof AuthenticatedSystemSettingsAuthIndexRoute
-  '/system-settings/billing/': typeof AuthenticatedSystemSettingsBillingIndexRoute
-  '/system-settings/content/': typeof AuthenticatedSystemSettingsContentIndexRoute
-  '/system-settings/models/': typeof AuthenticatedSystemSettingsModelsIndexRoute
-  '/system-settings/operations/': typeof AuthenticatedSystemSettingsOperationsIndexRoute
-  '/system-settings/security/': typeof AuthenticatedSystemSettingsSecurityIndexRoute
-  '/system-settings/site/': typeof AuthenticatedSystemSettingsSiteIndexRoute
+  '/admin/billing/bills': typeof AuthenticatedAdminBillingBillsRoute
+  '/admin/billing/invoices': typeof AuthenticatedAdminBillingInvoicesRoute
+  '/admin/billing/redemptions': typeof AuthenticatedAdminBillingRedemptionsRoute
+  '/admin/billing/topups': typeof AuthenticatedAdminBillingTopupsRoute
+  '/admin/customers/invoices': typeof AuthenticatedAdminCustomersInvoicesRoute
+  '/admin/customers/users': typeof AuthenticatedAdminCustomersUsersRoute
+  '/admin/finance/redemptions': typeof AuthenticatedAdminFinanceRedemptionsRoute
+  '/admin/finance/topups': typeof AuthenticatedAdminFinanceTopupsRoute
+  '/admin/resources/channels': typeof AuthenticatedAdminResourcesChannelsRoute
+  '/admin/resources/model-groups': typeof AuthenticatedAdminResourcesModelGroupsRoute
+  '/admin/resources/models': typeof AuthenticatedAdminResourcesModelsRoute
+  '/admin/resources/task-plugins': typeof AuthenticatedAdminResourcesTaskPluginsRoute
+  '/admin/resources/user-groups': typeof AuthenticatedAdminResourcesUserGroupsRoute
+  '/admin/staff/accounts': typeof AuthenticatedAdminStaffAccountsRoute
+  '/admin/staff/roles': typeof AuthenticatedAdminStaffRolesRoute
+  '/admin/system/email': typeof AuthenticatedAdminSystemEmailRoute
+  '/admin/system/legal': typeof AuthenticatedAdminSystemLegalRoute
+  '/admin/system/payment': typeof AuthenticatedAdminSystemPaymentRoute
+  '/admin/system/settings': typeof AuthenticatedAdminSystemSettingsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/user-agreement': typeof UserAgreementRoute
+  '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
+  '/system-settings': typeof AuthenticatedSystemSettingsRouteRoute
   '/forgot-password': typeof authForgotPasswordRoute
   '/oauth': typeof authOauthRoute
   '/otp': typeof authOtpRoute
@@ -473,34 +538,41 @@ export interface FileRoutesByTo {
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/models/$section': typeof AuthenticatedModelsSectionRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
+  '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/wallet/ledger': typeof AuthenticatedWalletLedgerRoute
   '/channels': typeof AuthenticatedChannelsIndexRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
+  '/invoices': typeof AuthenticatedInvoicesIndexRoute
   '/keys': typeof AuthenticatedKeysIndexRoute
+  '/model-groups': typeof AuthenticatedModelGroupsIndexRoute
   '/models': typeof AuthenticatedModelsIndexRoute
   '/playground': typeof AuthenticatedPlaygroundIndexRoute
   '/profile': typeof AuthenticatedProfileIndexRoute
-  '/redemption-codes': typeof AuthenticatedRedemptionCodesIndexRoute
-  '/subscriptions': typeof AuthenticatedSubscriptionsIndexRoute
-  '/system-info': typeof AuthenticatedSystemInfoIndexRoute
-  '/system-settings': typeof AuthenticatedSystemSettingsIndexRoute
+  '/security': typeof AuthenticatedSecurityIndexRoute
+  '/task-plugins': typeof AuthenticatedTaskPluginsIndexRoute
   '/usage-logs': typeof AuthenticatedUsageLogsIndexRoute
   '/users': typeof AuthenticatedUsersIndexRoute
   '/wallet': typeof AuthenticatedWalletIndexRoute
   '/pricing/$modelId': typeof PricingModelIdIndexRoute
-  '/system-settings/auth/$section': typeof AuthenticatedSystemSettingsAuthSectionRoute
-  '/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
-  '/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
-  '/system-settings/models/$section': typeof AuthenticatedSystemSettingsModelsSectionRoute
-  '/system-settings/operations/$section': typeof AuthenticatedSystemSettingsOperationsSectionRoute
-  '/system-settings/security/$section': typeof AuthenticatedSystemSettingsSecuritySectionRoute
-  '/system-settings/site/$section': typeof AuthenticatedSystemSettingsSiteSectionRoute
-  '/system-settings/auth': typeof AuthenticatedSystemSettingsAuthIndexRoute
-  '/system-settings/billing': typeof AuthenticatedSystemSettingsBillingIndexRoute
-  '/system-settings/content': typeof AuthenticatedSystemSettingsContentIndexRoute
-  '/system-settings/models': typeof AuthenticatedSystemSettingsModelsIndexRoute
-  '/system-settings/operations': typeof AuthenticatedSystemSettingsOperationsIndexRoute
-  '/system-settings/security': typeof AuthenticatedSystemSettingsSecurityIndexRoute
-  '/system-settings/site': typeof AuthenticatedSystemSettingsSiteIndexRoute
+  '/admin/billing/bills': typeof AuthenticatedAdminBillingBillsRoute
+  '/admin/billing/invoices': typeof AuthenticatedAdminBillingInvoicesRoute
+  '/admin/billing/redemptions': typeof AuthenticatedAdminBillingRedemptionsRoute
+  '/admin/billing/topups': typeof AuthenticatedAdminBillingTopupsRoute
+  '/admin/customers/invoices': typeof AuthenticatedAdminCustomersInvoicesRoute
+  '/admin/customers/users': typeof AuthenticatedAdminCustomersUsersRoute
+  '/admin/finance/redemptions': typeof AuthenticatedAdminFinanceRedemptionsRoute
+  '/admin/finance/topups': typeof AuthenticatedAdminFinanceTopupsRoute
+  '/admin/resources/channels': typeof AuthenticatedAdminResourcesChannelsRoute
+  '/admin/resources/model-groups': typeof AuthenticatedAdminResourcesModelGroupsRoute
+  '/admin/resources/models': typeof AuthenticatedAdminResourcesModelsRoute
+  '/admin/resources/task-plugins': typeof AuthenticatedAdminResourcesTaskPluginsRoute
+  '/admin/resources/user-groups': typeof AuthenticatedAdminResourcesUserGroupsRoute
+  '/admin/staff/accounts': typeof AuthenticatedAdminStaffAccountsRoute
+  '/admin/staff/roles': typeof AuthenticatedAdminStaffRolesRoute
+  '/admin/system/email': typeof AuthenticatedAdminSystemEmailRoute
+  '/admin/system/legal': typeof AuthenticatedAdminSystemLegalRoute
+  '/admin/system/payment': typeof AuthenticatedAdminSystemPaymentRoute
+  '/admin/system/settings': typeof AuthenticatedAdminSystemSettingsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -509,7 +581,8 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/user-agreement': typeof UserAgreementRoute
-  '/_authenticated/system-settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
+  '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
+  '/_authenticated/system-settings': typeof AuthenticatedSystemSettingsRouteRoute
   '/(auth)/forgot-password': typeof authForgotPasswordRoute
   '/(auth)/oauth': typeof authOauthRoute
   '/(auth)/otp': typeof authOtpRoute
@@ -534,34 +607,41 @@ export interface FileRoutesById {
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/models/$section': typeof AuthenticatedModelsSectionRoute
   '/_authenticated/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
+  '/_authenticated/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
+  '/_authenticated/wallet/ledger': typeof AuthenticatedWalletLedgerRoute
   '/_authenticated/channels/': typeof AuthenticatedChannelsIndexRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
+  '/_authenticated/invoices/': typeof AuthenticatedInvoicesIndexRoute
   '/_authenticated/keys/': typeof AuthenticatedKeysIndexRoute
+  '/_authenticated/model-groups/': typeof AuthenticatedModelGroupsIndexRoute
   '/_authenticated/models/': typeof AuthenticatedModelsIndexRoute
   '/_authenticated/playground/': typeof AuthenticatedPlaygroundIndexRoute
   '/_authenticated/profile/': typeof AuthenticatedProfileIndexRoute
-  '/_authenticated/redemption-codes/': typeof AuthenticatedRedemptionCodesIndexRoute
-  '/_authenticated/subscriptions/': typeof AuthenticatedSubscriptionsIndexRoute
-  '/_authenticated/system-info/': typeof AuthenticatedSystemInfoIndexRoute
-  '/_authenticated/system-settings/': typeof AuthenticatedSystemSettingsIndexRoute
+  '/_authenticated/security/': typeof AuthenticatedSecurityIndexRoute
+  '/_authenticated/task-plugins/': typeof AuthenticatedTaskPluginsIndexRoute
   '/_authenticated/usage-logs/': typeof AuthenticatedUsageLogsIndexRoute
   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
   '/_authenticated/wallet/': typeof AuthenticatedWalletIndexRoute
   '/pricing/$modelId/': typeof PricingModelIdIndexRoute
-  '/_authenticated/system-settings/auth/$section': typeof AuthenticatedSystemSettingsAuthSectionRoute
-  '/_authenticated/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
-  '/_authenticated/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
-  '/_authenticated/system-settings/models/$section': typeof AuthenticatedSystemSettingsModelsSectionRoute
-  '/_authenticated/system-settings/operations/$section': typeof AuthenticatedSystemSettingsOperationsSectionRoute
-  '/_authenticated/system-settings/security/$section': typeof AuthenticatedSystemSettingsSecuritySectionRoute
-  '/_authenticated/system-settings/site/$section': typeof AuthenticatedSystemSettingsSiteSectionRoute
-  '/_authenticated/system-settings/auth/': typeof AuthenticatedSystemSettingsAuthIndexRoute
-  '/_authenticated/system-settings/billing/': typeof AuthenticatedSystemSettingsBillingIndexRoute
-  '/_authenticated/system-settings/content/': typeof AuthenticatedSystemSettingsContentIndexRoute
-  '/_authenticated/system-settings/models/': typeof AuthenticatedSystemSettingsModelsIndexRoute
-  '/_authenticated/system-settings/operations/': typeof AuthenticatedSystemSettingsOperationsIndexRoute
-  '/_authenticated/system-settings/security/': typeof AuthenticatedSystemSettingsSecurityIndexRoute
-  '/_authenticated/system-settings/site/': typeof AuthenticatedSystemSettingsSiteIndexRoute
+  '/_authenticated/admin/billing/bills': typeof AuthenticatedAdminBillingBillsRoute
+  '/_authenticated/admin/billing/invoices': typeof AuthenticatedAdminBillingInvoicesRoute
+  '/_authenticated/admin/billing/redemptions': typeof AuthenticatedAdminBillingRedemptionsRoute
+  '/_authenticated/admin/billing/topups': typeof AuthenticatedAdminBillingTopupsRoute
+  '/_authenticated/admin/customers/invoices': typeof AuthenticatedAdminCustomersInvoicesRoute
+  '/_authenticated/admin/customers/users': typeof AuthenticatedAdminCustomersUsersRoute
+  '/_authenticated/admin/finance/redemptions': typeof AuthenticatedAdminFinanceRedemptionsRoute
+  '/_authenticated/admin/finance/topups': typeof AuthenticatedAdminFinanceTopupsRoute
+  '/_authenticated/admin/resources/channels': typeof AuthenticatedAdminResourcesChannelsRoute
+  '/_authenticated/admin/resources/model-groups': typeof AuthenticatedAdminResourcesModelGroupsRoute
+  '/_authenticated/admin/resources/models': typeof AuthenticatedAdminResourcesModelsRoute
+  '/_authenticated/admin/resources/task-plugins': typeof AuthenticatedAdminResourcesTaskPluginsRoute
+  '/_authenticated/admin/resources/user-groups': typeof AuthenticatedAdminResourcesUserGroupsRoute
+  '/_authenticated/admin/staff/accounts': typeof AuthenticatedAdminStaffAccountsRoute
+  '/_authenticated/admin/staff/roles': typeof AuthenticatedAdminStaffRolesRoute
+  '/_authenticated/admin/system/email': typeof AuthenticatedAdminSystemEmailRoute
+  '/_authenticated/admin/system/legal': typeof AuthenticatedAdminSystemLegalRoute
+  '/_authenticated/admin/system/payment': typeof AuthenticatedAdminSystemPaymentRoute
+  '/_authenticated/admin/system/settings': typeof AuthenticatedAdminSystemSettingsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -569,6 +649,7 @@ export interface FileRouteTypes {
     | '/'
     | '/privacy-policy'
     | '/user-agreement'
+    | '/admin'
     | '/system-settings'
     | '/forgot-password'
     | '/oauth'
@@ -594,39 +675,48 @@ export interface FileRouteTypes {
     | '/errors/$error'
     | '/models/$section'
     | '/usage-logs/$section'
+    | '/usage-logs/audit'
+    | '/wallet/ledger'
     | '/channels/'
     | '/dashboard/'
+    | '/invoices/'
     | '/keys/'
+    | '/model-groups/'
     | '/models/'
     | '/playground/'
     | '/profile/'
-    | '/redemption-codes/'
-    | '/subscriptions/'
-    | '/system-info/'
-    | '/system-settings/'
+    | '/security/'
+    | '/task-plugins/'
     | '/usage-logs/'
     | '/users/'
     | '/wallet/'
     | '/pricing/$modelId/'
-    | '/system-settings/auth/$section'
-    | '/system-settings/billing/$section'
-    | '/system-settings/content/$section'
-    | '/system-settings/models/$section'
-    | '/system-settings/operations/$section'
-    | '/system-settings/security/$section'
-    | '/system-settings/site/$section'
-    | '/system-settings/auth/'
-    | '/system-settings/billing/'
-    | '/system-settings/content/'
-    | '/system-settings/models/'
-    | '/system-settings/operations/'
-    | '/system-settings/security/'
-    | '/system-settings/site/'
+    | '/admin/billing/bills'
+    | '/admin/billing/invoices'
+    | '/admin/billing/redemptions'
+    | '/admin/billing/topups'
+    | '/admin/customers/invoices'
+    | '/admin/customers/users'
+    | '/admin/finance/redemptions'
+    | '/admin/finance/topups'
+    | '/admin/resources/channels'
+    | '/admin/resources/model-groups'
+    | '/admin/resources/models'
+    | '/admin/resources/task-plugins'
+    | '/admin/resources/user-groups'
+    | '/admin/staff/accounts'
+    | '/admin/staff/roles'
+    | '/admin/system/email'
+    | '/admin/system/legal'
+    | '/admin/system/payment'
+    | '/admin/system/settings'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/privacy-policy'
     | '/user-agreement'
+    | '/admin'
+    | '/system-settings'
     | '/forgot-password'
     | '/oauth'
     | '/otp'
@@ -651,34 +741,41 @@ export interface FileRouteTypes {
     | '/errors/$error'
     | '/models/$section'
     | '/usage-logs/$section'
+    | '/usage-logs/audit'
+    | '/wallet/ledger'
     | '/channels'
     | '/dashboard'
+    | '/invoices'
     | '/keys'
+    | '/model-groups'
     | '/models'
     | '/playground'
     | '/profile'
-    | '/redemption-codes'
-    | '/subscriptions'
-    | '/system-info'
-    | '/system-settings'
+    | '/security'
+    | '/task-plugins'
     | '/usage-logs'
     | '/users'
     | '/wallet'
     | '/pricing/$modelId'
-    | '/system-settings/auth/$section'
-    | '/system-settings/billing/$section'
-    | '/system-settings/content/$section'
-    | '/system-settings/models/$section'
-    | '/system-settings/operations/$section'
-    | '/system-settings/security/$section'
-    | '/system-settings/site/$section'
-    | '/system-settings/auth'
-    | '/system-settings/billing'
-    | '/system-settings/content'
-    | '/system-settings/models'
-    | '/system-settings/operations'
-    | '/system-settings/security'
-    | '/system-settings/site'
+    | '/admin/billing/bills'
+    | '/admin/billing/invoices'
+    | '/admin/billing/redemptions'
+    | '/admin/billing/topups'
+    | '/admin/customers/invoices'
+    | '/admin/customers/users'
+    | '/admin/finance/redemptions'
+    | '/admin/finance/topups'
+    | '/admin/resources/channels'
+    | '/admin/resources/model-groups'
+    | '/admin/resources/models'
+    | '/admin/resources/task-plugins'
+    | '/admin/resources/user-groups'
+    | '/admin/staff/accounts'
+    | '/admin/staff/roles'
+    | '/admin/system/email'
+    | '/admin/system/legal'
+    | '/admin/system/payment'
+    | '/admin/system/settings'
   id:
     | '__root__'
     | '/'
@@ -686,6 +783,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/privacy-policy'
     | '/user-agreement'
+    | '/_authenticated/admin'
     | '/_authenticated/system-settings'
     | '/(auth)/forgot-password'
     | '/(auth)/oauth'
@@ -711,34 +809,41 @@ export interface FileRouteTypes {
     | '/_authenticated/errors/$error'
     | '/_authenticated/models/$section'
     | '/_authenticated/usage-logs/$section'
+    | '/_authenticated/usage-logs/audit'
+    | '/_authenticated/wallet/ledger'
     | '/_authenticated/channels/'
     | '/_authenticated/dashboard/'
+    | '/_authenticated/invoices/'
     | '/_authenticated/keys/'
+    | '/_authenticated/model-groups/'
     | '/_authenticated/models/'
     | '/_authenticated/playground/'
     | '/_authenticated/profile/'
-    | '/_authenticated/redemption-codes/'
-    | '/_authenticated/subscriptions/'
-    | '/_authenticated/system-info/'
-    | '/_authenticated/system-settings/'
+    | '/_authenticated/security/'
+    | '/_authenticated/task-plugins/'
     | '/_authenticated/usage-logs/'
     | '/_authenticated/users/'
     | '/_authenticated/wallet/'
     | '/pricing/$modelId/'
-    | '/_authenticated/system-settings/auth/$section'
-    | '/_authenticated/system-settings/billing/$section'
-    | '/_authenticated/system-settings/content/$section'
-    | '/_authenticated/system-settings/models/$section'
-    | '/_authenticated/system-settings/operations/$section'
-    | '/_authenticated/system-settings/security/$section'
-    | '/_authenticated/system-settings/site/$section'
-    | '/_authenticated/system-settings/auth/'
-    | '/_authenticated/system-settings/billing/'
-    | '/_authenticated/system-settings/content/'
-    | '/_authenticated/system-settings/models/'
-    | '/_authenticated/system-settings/operations/'
-    | '/_authenticated/system-settings/security/'
-    | '/_authenticated/system-settings/site/'
+    | '/_authenticated/admin/billing/bills'
+    | '/_authenticated/admin/billing/invoices'
+    | '/_authenticated/admin/billing/redemptions'
+    | '/_authenticated/admin/billing/topups'
+    | '/_authenticated/admin/customers/invoices'
+    | '/_authenticated/admin/customers/users'
+    | '/_authenticated/admin/finance/redemptions'
+    | '/_authenticated/admin/finance/topups'
+    | '/_authenticated/admin/resources/channels'
+    | '/_authenticated/admin/resources/model-groups'
+    | '/_authenticated/admin/resources/models'
+    | '/_authenticated/admin/resources/task-plugins'
+    | '/_authenticated/admin/resources/user-groups'
+    | '/_authenticated/admin/staff/accounts'
+    | '/_authenticated/admin/staff/roles'
+    | '/_authenticated/admin/system/email'
+    | '/_authenticated/admin/system/legal'
+    | '/_authenticated/admin/system/payment'
+    | '/_authenticated/admin/system/settings'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -881,6 +986,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof errors503RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/chat2link': {
       id: '/_authenticated/chat2link'
       path: '/chat2link'
@@ -972,11 +1084,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedErrorsErrorRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/invoices/': {
+      id: '/_authenticated/invoices/'
+      path: '/invoices'
+      fullPath: '/invoices/'
+      preLoaderRoute: typeof AuthenticatedInvoicesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/keys/': {
       id: '/_authenticated/keys/'
       path: '/keys'
       fullPath: '/keys/'
       preLoaderRoute: typeof AuthenticatedKeysIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/model-groups/': {
+      id: '/_authenticated/model-groups/'
+      path: '/model-groups'
+      fullPath: '/model-groups/'
+      preLoaderRoute: typeof AuthenticatedModelGroupsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/models/': {
@@ -1007,33 +1133,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProfileIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/redemption-codes/': {
-      id: '/_authenticated/redemption-codes/'
-      path: '/redemption-codes'
-      fullPath: '/redemption-codes/'
-      preLoaderRoute: typeof AuthenticatedRedemptionCodesIndexRouteImport
+    '/_authenticated/security/': {
+      id: '/_authenticated/security/'
+      path: '/security'
+      fullPath: '/security/'
+      preLoaderRoute: typeof AuthenticatedSecurityIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/subscriptions/': {
-      id: '/_authenticated/subscriptions/'
-      path: '/subscriptions'
-      fullPath: '/subscriptions/'
-      preLoaderRoute: typeof AuthenticatedSubscriptionsIndexRouteImport
+    '/_authenticated/task-plugins/': {
+      id: '/_authenticated/task-plugins/'
+      path: '/task-plugins'
+      fullPath: '/task-plugins/'
+      preLoaderRoute: typeof AuthenticatedTaskPluginsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/system-info/': {
-      id: '/_authenticated/system-info/'
-      path: '/system-info'
-      fullPath: '/system-info/'
-      preLoaderRoute: typeof AuthenticatedSystemInfoIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/system-settings/': {
-      id: '/_authenticated/system-settings/'
-      path: '/'
-      fullPath: '/system-settings/'
-      preLoaderRoute: typeof AuthenticatedSystemSettingsIndexRouteImport
-      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
     }
     '/_authenticated/usage-logs/': {
       id: '/_authenticated/usage-logs/'
@@ -1047,6 +1159,13 @@ declare module '@tanstack/react-router' {
       path: '/usage-logs/$section'
       fullPath: '/usage-logs/$section'
       preLoaderRoute: typeof AuthenticatedUsageLogsSectionRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/usage-logs/audit': {
+      id: '/_authenticated/usage-logs/audit'
+      path: '/usage-logs/audit'
+      fullPath: '/usage-logs/audit'
+      preLoaderRoute: typeof AuthenticatedUsageLogsAuditRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/users/': {
@@ -1063,6 +1182,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWalletIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/wallet/ledger': {
+      id: '/_authenticated/wallet/ledger'
+      path: '/wallet/ledger'
+      fullPath: '/wallet/ledger'
+      preLoaderRoute: typeof AuthenticatedWalletLedgerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/pricing/$modelId/': {
       id: '/pricing/$modelId/'
       path: '/pricing/$modelId'
@@ -1070,103 +1196,138 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PricingModelIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/system-settings/auth/': {
-      id: '/_authenticated/system-settings/auth/'
-      path: '/auth'
-      fullPath: '/system-settings/auth/'
-      preLoaderRoute: typeof AuthenticatedSystemSettingsAuthIndexRouteImport
-      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    '/_authenticated/admin/billing/bills': {
+      id: '/_authenticated/admin/billing/bills'
+      path: '/billing/bills'
+      fullPath: '/admin/billing/bills'
+      preLoaderRoute: typeof AuthenticatedAdminBillingBillsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
-    '/_authenticated/system-settings/auth/$section': {
-      id: '/_authenticated/system-settings/auth/$section'
-      path: '/auth/$section'
-      fullPath: '/system-settings/auth/$section'
-      preLoaderRoute: typeof AuthenticatedSystemSettingsAuthSectionRouteImport
-      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    '/_authenticated/admin/billing/invoices': {
+      id: '/_authenticated/admin/billing/invoices'
+      path: '/billing/invoices'
+      fullPath: '/admin/billing/invoices'
+      preLoaderRoute: typeof AuthenticatedAdminBillingInvoicesRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
-    '/_authenticated/system-settings/billing/': {
-      id: '/_authenticated/system-settings/billing/'
-      path: '/billing'
-      fullPath: '/system-settings/billing/'
-      preLoaderRoute: typeof AuthenticatedSystemSettingsBillingIndexRouteImport
-      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    '/_authenticated/admin/billing/redemptions': {
+      id: '/_authenticated/admin/billing/redemptions'
+      path: '/billing/redemptions'
+      fullPath: '/admin/billing/redemptions'
+      preLoaderRoute: typeof AuthenticatedAdminBillingRedemptionsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
-    '/_authenticated/system-settings/billing/$section': {
-      id: '/_authenticated/system-settings/billing/$section'
-      path: '/billing/$section'
-      fullPath: '/system-settings/billing/$section'
-      preLoaderRoute: typeof AuthenticatedSystemSettingsBillingSectionRouteImport
-      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    '/_authenticated/admin/billing/topups': {
+      id: '/_authenticated/admin/billing/topups'
+      path: '/billing/topups'
+      fullPath: '/admin/billing/topups'
+      preLoaderRoute: typeof AuthenticatedAdminBillingTopupsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
-    '/_authenticated/system-settings/content/': {
-      id: '/_authenticated/system-settings/content/'
-      path: '/content'
-      fullPath: '/system-settings/content/'
-      preLoaderRoute: typeof AuthenticatedSystemSettingsContentIndexRouteImport
-      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    '/_authenticated/admin/customers/invoices': {
+      id: '/_authenticated/admin/customers/invoices'
+      path: '/customers/invoices'
+      fullPath: '/admin/customers/invoices'
+      preLoaderRoute: typeof AuthenticatedAdminCustomersInvoicesRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
-    '/_authenticated/system-settings/content/$section': {
-      id: '/_authenticated/system-settings/content/$section'
-      path: '/content/$section'
-      fullPath: '/system-settings/content/$section'
-      preLoaderRoute: typeof AuthenticatedSystemSettingsContentSectionRouteImport
-      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    '/_authenticated/admin/customers/users': {
+      id: '/_authenticated/admin/customers/users'
+      path: '/customers/users'
+      fullPath: '/admin/customers/users'
+      preLoaderRoute: typeof AuthenticatedAdminCustomersUsersRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
-    '/_authenticated/system-settings/models/': {
-      id: '/_authenticated/system-settings/models/'
-      path: '/models'
-      fullPath: '/system-settings/models/'
-      preLoaderRoute: typeof AuthenticatedSystemSettingsModelsIndexRouteImport
-      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    '/_authenticated/admin/finance/redemptions': {
+      id: '/_authenticated/admin/finance/redemptions'
+      path: '/finance/redemptions'
+      fullPath: '/admin/finance/redemptions'
+      preLoaderRoute: typeof AuthenticatedAdminFinanceRedemptionsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
-    '/_authenticated/system-settings/models/$section': {
-      id: '/_authenticated/system-settings/models/$section'
-      path: '/models/$section'
-      fullPath: '/system-settings/models/$section'
-      preLoaderRoute: typeof AuthenticatedSystemSettingsModelsSectionRouteImport
-      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    '/_authenticated/admin/finance/topups': {
+      id: '/_authenticated/admin/finance/topups'
+      path: '/finance/topups'
+      fullPath: '/admin/finance/topups'
+      preLoaderRoute: typeof AuthenticatedAdminFinanceTopupsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
-    '/_authenticated/system-settings/operations/': {
-      id: '/_authenticated/system-settings/operations/'
-      path: '/operations'
-      fullPath: '/system-settings/operations/'
-      preLoaderRoute: typeof AuthenticatedSystemSettingsOperationsIndexRouteImport
-      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    '/_authenticated/admin/resources/channels': {
+      id: '/_authenticated/admin/resources/channels'
+      path: '/resources/channels'
+      fullPath: '/admin/resources/channels'
+      preLoaderRoute: typeof AuthenticatedAdminResourcesChannelsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
-    '/_authenticated/system-settings/operations/$section': {
-      id: '/_authenticated/system-settings/operations/$section'
-      path: '/operations/$section'
-      fullPath: '/system-settings/operations/$section'
-      preLoaderRoute: typeof AuthenticatedSystemSettingsOperationsSectionRouteImport
-      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    '/_authenticated/admin/resources/model-groups': {
+      id: '/_authenticated/admin/resources/model-groups'
+      path: '/resources/model-groups'
+      fullPath: '/admin/resources/model-groups'
+      preLoaderRoute: typeof AuthenticatedAdminResourcesModelGroupsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
-    '/_authenticated/system-settings/security/': {
-      id: '/_authenticated/system-settings/security/'
-      path: '/security'
-      fullPath: '/system-settings/security/'
-      preLoaderRoute: typeof AuthenticatedSystemSettingsSecurityIndexRouteImport
-      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    '/_authenticated/admin/resources/models': {
+      id: '/_authenticated/admin/resources/models'
+      path: '/resources/models'
+      fullPath: '/admin/resources/models'
+      preLoaderRoute: typeof AuthenticatedAdminResourcesModelsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
-    '/_authenticated/system-settings/security/$section': {
-      id: '/_authenticated/system-settings/security/$section'
-      path: '/security/$section'
-      fullPath: '/system-settings/security/$section'
-      preLoaderRoute: typeof AuthenticatedSystemSettingsSecuritySectionRouteImport
-      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    '/_authenticated/admin/resources/task-plugins': {
+      id: '/_authenticated/admin/resources/task-plugins'
+      path: '/resources/task-plugins'
+      fullPath: '/admin/resources/task-plugins'
+      preLoaderRoute: typeof AuthenticatedAdminResourcesTaskPluginsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
-    '/_authenticated/system-settings/site/': {
-      id: '/_authenticated/system-settings/site/'
-      path: '/site'
-      fullPath: '/system-settings/site/'
-      preLoaderRoute: typeof AuthenticatedSystemSettingsSiteIndexRouteImport
-      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    '/_authenticated/admin/resources/user-groups': {
+      id: '/_authenticated/admin/resources/user-groups'
+      path: '/resources/user-groups'
+      fullPath: '/admin/resources/user-groups'
+      preLoaderRoute: typeof AuthenticatedAdminResourcesUserGroupsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
-    '/_authenticated/system-settings/site/$section': {
-      id: '/_authenticated/system-settings/site/$section'
-      path: '/site/$section'
-      fullPath: '/system-settings/site/$section'
-      preLoaderRoute: typeof AuthenticatedSystemSettingsSiteSectionRouteImport
-      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    '/_authenticated/admin/staff/accounts': {
+      id: '/_authenticated/admin/staff/accounts'
+      path: '/staff/accounts'
+      fullPath: '/admin/staff/accounts'
+      preLoaderRoute: typeof AuthenticatedAdminStaffAccountsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/staff/roles': {
+      id: '/_authenticated/admin/staff/roles'
+      path: '/staff/roles'
+      fullPath: '/admin/staff/roles'
+      preLoaderRoute: typeof AuthenticatedAdminStaffRolesRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/system/email': {
+      id: '/_authenticated/admin/system/email'
+      path: '/system/email'
+      fullPath: '/admin/system/email'
+      preLoaderRoute: typeof AuthenticatedAdminSystemEmailRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/system/legal': {
+      id: '/_authenticated/admin/system/legal'
+      path: '/system/legal'
+      fullPath: '/admin/system/legal'
+      preLoaderRoute: typeof AuthenticatedAdminSystemLegalRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/system/payment': {
+      id: '/_authenticated/admin/system/payment'
+      path: '/system/payment'
+      fullPath: '/admin/system/payment'
+      preLoaderRoute: typeof AuthenticatedAdminSystemPaymentRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/system/settings': {
+      id: '/_authenticated/admin/system/settings'
+      path: '/system/settings'
+      fullPath: '/admin/system/settings'
+      preLoaderRoute: typeof AuthenticatedAdminSystemSettingsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
   }
 }
@@ -1197,104 +1358,114 @@ const authRouteRouteWithChildren = authRouteRoute._addFileChildren(
   authRouteRouteChildren,
 )
 
-interface AuthenticatedSystemSettingsRouteRouteChildren {
-  AuthenticatedSystemSettingsIndexRoute: typeof AuthenticatedSystemSettingsIndexRoute
-  AuthenticatedSystemSettingsAuthSectionRoute: typeof AuthenticatedSystemSettingsAuthSectionRoute
-  AuthenticatedSystemSettingsBillingSectionRoute: typeof AuthenticatedSystemSettingsBillingSectionRoute
-  AuthenticatedSystemSettingsContentSectionRoute: typeof AuthenticatedSystemSettingsContentSectionRoute
-  AuthenticatedSystemSettingsModelsSectionRoute: typeof AuthenticatedSystemSettingsModelsSectionRoute
-  AuthenticatedSystemSettingsOperationsSectionRoute: typeof AuthenticatedSystemSettingsOperationsSectionRoute
-  AuthenticatedSystemSettingsSecuritySectionRoute: typeof AuthenticatedSystemSettingsSecuritySectionRoute
-  AuthenticatedSystemSettingsSiteSectionRoute: typeof AuthenticatedSystemSettingsSiteSectionRoute
-  AuthenticatedSystemSettingsAuthIndexRoute: typeof AuthenticatedSystemSettingsAuthIndexRoute
-  AuthenticatedSystemSettingsBillingIndexRoute: typeof AuthenticatedSystemSettingsBillingIndexRoute
-  AuthenticatedSystemSettingsContentIndexRoute: typeof AuthenticatedSystemSettingsContentIndexRoute
-  AuthenticatedSystemSettingsModelsIndexRoute: typeof AuthenticatedSystemSettingsModelsIndexRoute
-  AuthenticatedSystemSettingsOperationsIndexRoute: typeof AuthenticatedSystemSettingsOperationsIndexRoute
-  AuthenticatedSystemSettingsSecurityIndexRoute: typeof AuthenticatedSystemSettingsSecurityIndexRoute
-  AuthenticatedSystemSettingsSiteIndexRoute: typeof AuthenticatedSystemSettingsSiteIndexRoute
+interface AuthenticatedAdminRouteRouteChildren {
+  AuthenticatedAdminBillingBillsRoute: typeof AuthenticatedAdminBillingBillsRoute
+  AuthenticatedAdminBillingInvoicesRoute: typeof AuthenticatedAdminBillingInvoicesRoute
+  AuthenticatedAdminBillingRedemptionsRoute: typeof AuthenticatedAdminBillingRedemptionsRoute
+  AuthenticatedAdminBillingTopupsRoute: typeof AuthenticatedAdminBillingTopupsRoute
+  AuthenticatedAdminCustomersInvoicesRoute: typeof AuthenticatedAdminCustomersInvoicesRoute
+  AuthenticatedAdminCustomersUsersRoute: typeof AuthenticatedAdminCustomersUsersRoute
+  AuthenticatedAdminFinanceRedemptionsRoute: typeof AuthenticatedAdminFinanceRedemptionsRoute
+  AuthenticatedAdminFinanceTopupsRoute: typeof AuthenticatedAdminFinanceTopupsRoute
+  AuthenticatedAdminResourcesChannelsRoute: typeof AuthenticatedAdminResourcesChannelsRoute
+  AuthenticatedAdminResourcesModelGroupsRoute: typeof AuthenticatedAdminResourcesModelGroupsRoute
+  AuthenticatedAdminResourcesModelsRoute: typeof AuthenticatedAdminResourcesModelsRoute
+  AuthenticatedAdminResourcesTaskPluginsRoute: typeof AuthenticatedAdminResourcesTaskPluginsRoute
+  AuthenticatedAdminResourcesUserGroupsRoute: typeof AuthenticatedAdminResourcesUserGroupsRoute
+  AuthenticatedAdminStaffAccountsRoute: typeof AuthenticatedAdminStaffAccountsRoute
+  AuthenticatedAdminStaffRolesRoute: typeof AuthenticatedAdminStaffRolesRoute
+  AuthenticatedAdminSystemEmailRoute: typeof AuthenticatedAdminSystemEmailRoute
+  AuthenticatedAdminSystemLegalRoute: typeof AuthenticatedAdminSystemLegalRoute
+  AuthenticatedAdminSystemPaymentRoute: typeof AuthenticatedAdminSystemPaymentRoute
+  AuthenticatedAdminSystemSettingsRoute: typeof AuthenticatedAdminSystemSettingsRoute
 }
 
-const AuthenticatedSystemSettingsRouteRouteChildren: AuthenticatedSystemSettingsRouteRouteChildren =
+const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
   {
-    AuthenticatedSystemSettingsIndexRoute:
-      AuthenticatedSystemSettingsIndexRoute,
-    AuthenticatedSystemSettingsAuthSectionRoute:
-      AuthenticatedSystemSettingsAuthSectionRoute,
-    AuthenticatedSystemSettingsBillingSectionRoute:
-      AuthenticatedSystemSettingsBillingSectionRoute,
-    AuthenticatedSystemSettingsContentSectionRoute:
-      AuthenticatedSystemSettingsContentSectionRoute,
-    AuthenticatedSystemSettingsModelsSectionRoute:
-      AuthenticatedSystemSettingsModelsSectionRoute,
-    AuthenticatedSystemSettingsOperationsSectionRoute:
-      AuthenticatedSystemSettingsOperationsSectionRoute,
-    AuthenticatedSystemSettingsSecuritySectionRoute:
-      AuthenticatedSystemSettingsSecuritySectionRoute,
-    AuthenticatedSystemSettingsSiteSectionRoute:
-      AuthenticatedSystemSettingsSiteSectionRoute,
-    AuthenticatedSystemSettingsAuthIndexRoute:
-      AuthenticatedSystemSettingsAuthIndexRoute,
-    AuthenticatedSystemSettingsBillingIndexRoute:
-      AuthenticatedSystemSettingsBillingIndexRoute,
-    AuthenticatedSystemSettingsContentIndexRoute:
-      AuthenticatedSystemSettingsContentIndexRoute,
-    AuthenticatedSystemSettingsModelsIndexRoute:
-      AuthenticatedSystemSettingsModelsIndexRoute,
-    AuthenticatedSystemSettingsOperationsIndexRoute:
-      AuthenticatedSystemSettingsOperationsIndexRoute,
-    AuthenticatedSystemSettingsSecurityIndexRoute:
-      AuthenticatedSystemSettingsSecurityIndexRoute,
-    AuthenticatedSystemSettingsSiteIndexRoute:
-      AuthenticatedSystemSettingsSiteIndexRoute,
+    AuthenticatedAdminBillingBillsRoute: AuthenticatedAdminBillingBillsRoute,
+    AuthenticatedAdminBillingInvoicesRoute:
+      AuthenticatedAdminBillingInvoicesRoute,
+    AuthenticatedAdminBillingRedemptionsRoute:
+      AuthenticatedAdminBillingRedemptionsRoute,
+    AuthenticatedAdminBillingTopupsRoute: AuthenticatedAdminBillingTopupsRoute,
+    AuthenticatedAdminCustomersInvoicesRoute:
+      AuthenticatedAdminCustomersInvoicesRoute,
+    AuthenticatedAdminCustomersUsersRoute:
+      AuthenticatedAdminCustomersUsersRoute,
+    AuthenticatedAdminFinanceRedemptionsRoute:
+      AuthenticatedAdminFinanceRedemptionsRoute,
+    AuthenticatedAdminFinanceTopupsRoute: AuthenticatedAdminFinanceTopupsRoute,
+    AuthenticatedAdminResourcesChannelsRoute:
+      AuthenticatedAdminResourcesChannelsRoute,
+    AuthenticatedAdminResourcesModelGroupsRoute:
+      AuthenticatedAdminResourcesModelGroupsRoute,
+    AuthenticatedAdminResourcesModelsRoute:
+      AuthenticatedAdminResourcesModelsRoute,
+    AuthenticatedAdminResourcesTaskPluginsRoute:
+      AuthenticatedAdminResourcesTaskPluginsRoute,
+    AuthenticatedAdminResourcesUserGroupsRoute:
+      AuthenticatedAdminResourcesUserGroupsRoute,
+    AuthenticatedAdminStaffAccountsRoute: AuthenticatedAdminStaffAccountsRoute,
+    AuthenticatedAdminStaffRolesRoute: AuthenticatedAdminStaffRolesRoute,
+    AuthenticatedAdminSystemEmailRoute: AuthenticatedAdminSystemEmailRoute,
+    AuthenticatedAdminSystemLegalRoute: AuthenticatedAdminSystemLegalRoute,
+    AuthenticatedAdminSystemPaymentRoute: AuthenticatedAdminSystemPaymentRoute,
+    AuthenticatedAdminSystemSettingsRoute:
+      AuthenticatedAdminSystemSettingsRoute,
   }
 
-const AuthenticatedSystemSettingsRouteRouteWithChildren =
-  AuthenticatedSystemSettingsRouteRoute._addFileChildren(
-    AuthenticatedSystemSettingsRouteRouteChildren,
+const AuthenticatedAdminRouteRouteWithChildren =
+  AuthenticatedAdminRouteRoute._addFileChildren(
+    AuthenticatedAdminRouteRouteChildren,
   )
 
 interface AuthenticatedRouteRouteChildren {
-  AuthenticatedSystemSettingsRouteRoute: typeof AuthenticatedSystemSettingsRouteRouteWithChildren
+  AuthenticatedAdminRouteRoute: typeof AuthenticatedAdminRouteRouteWithChildren
+  AuthenticatedSystemSettingsRouteRoute: typeof AuthenticatedSystemSettingsRouteRoute
   AuthenticatedChat2linkRoute: typeof AuthenticatedChat2linkRoute
   AuthenticatedChatChatIdRoute: typeof AuthenticatedChatChatIdRoute
   AuthenticatedDashboardSectionRoute: typeof AuthenticatedDashboardSectionRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedModelsSectionRoute: typeof AuthenticatedModelsSectionRoute
   AuthenticatedUsageLogsSectionRoute: typeof AuthenticatedUsageLogsSectionRoute
+  AuthenticatedUsageLogsAuditRoute: typeof AuthenticatedUsageLogsAuditRoute
+  AuthenticatedWalletLedgerRoute: typeof AuthenticatedWalletLedgerRoute
   AuthenticatedChannelsIndexRoute: typeof AuthenticatedChannelsIndexRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
+  AuthenticatedInvoicesIndexRoute: typeof AuthenticatedInvoicesIndexRoute
   AuthenticatedKeysIndexRoute: typeof AuthenticatedKeysIndexRoute
+  AuthenticatedModelGroupsIndexRoute: typeof AuthenticatedModelGroupsIndexRoute
   AuthenticatedModelsIndexRoute: typeof AuthenticatedModelsIndexRoute
   AuthenticatedPlaygroundIndexRoute: typeof AuthenticatedPlaygroundIndexRoute
   AuthenticatedProfileIndexRoute: typeof AuthenticatedProfileIndexRoute
-  AuthenticatedRedemptionCodesIndexRoute: typeof AuthenticatedRedemptionCodesIndexRoute
-  AuthenticatedSubscriptionsIndexRoute: typeof AuthenticatedSubscriptionsIndexRoute
-  AuthenticatedSystemInfoIndexRoute: typeof AuthenticatedSystemInfoIndexRoute
+  AuthenticatedSecurityIndexRoute: typeof AuthenticatedSecurityIndexRoute
+  AuthenticatedTaskPluginsIndexRoute: typeof AuthenticatedTaskPluginsIndexRoute
   AuthenticatedUsageLogsIndexRoute: typeof AuthenticatedUsageLogsIndexRoute
   AuthenticatedUsersIndexRoute: typeof AuthenticatedUsersIndexRoute
   AuthenticatedWalletIndexRoute: typeof AuthenticatedWalletIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
-  AuthenticatedSystemSettingsRouteRoute:
-    AuthenticatedSystemSettingsRouteRouteWithChildren,
+  AuthenticatedAdminRouteRoute: AuthenticatedAdminRouteRouteWithChildren,
+  AuthenticatedSystemSettingsRouteRoute: AuthenticatedSystemSettingsRouteRoute,
   AuthenticatedChat2linkRoute: AuthenticatedChat2linkRoute,
   AuthenticatedChatChatIdRoute: AuthenticatedChatChatIdRoute,
   AuthenticatedDashboardSectionRoute: AuthenticatedDashboardSectionRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedModelsSectionRoute: AuthenticatedModelsSectionRoute,
   AuthenticatedUsageLogsSectionRoute: AuthenticatedUsageLogsSectionRoute,
+  AuthenticatedUsageLogsAuditRoute: AuthenticatedUsageLogsAuditRoute,
+  AuthenticatedWalletLedgerRoute: AuthenticatedWalletLedgerRoute,
   AuthenticatedChannelsIndexRoute: AuthenticatedChannelsIndexRoute,
   AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
+  AuthenticatedInvoicesIndexRoute: AuthenticatedInvoicesIndexRoute,
   AuthenticatedKeysIndexRoute: AuthenticatedKeysIndexRoute,
+  AuthenticatedModelGroupsIndexRoute: AuthenticatedModelGroupsIndexRoute,
   AuthenticatedModelsIndexRoute: AuthenticatedModelsIndexRoute,
   AuthenticatedPlaygroundIndexRoute: AuthenticatedPlaygroundIndexRoute,
   AuthenticatedProfileIndexRoute: AuthenticatedProfileIndexRoute,
-  AuthenticatedRedemptionCodesIndexRoute:
-    AuthenticatedRedemptionCodesIndexRoute,
-  AuthenticatedSubscriptionsIndexRoute: AuthenticatedSubscriptionsIndexRoute,
-  AuthenticatedSystemInfoIndexRoute: AuthenticatedSystemInfoIndexRoute,
+  AuthenticatedSecurityIndexRoute: AuthenticatedSecurityIndexRoute,
+  AuthenticatedTaskPluginsIndexRoute: AuthenticatedTaskPluginsIndexRoute,
   AuthenticatedUsageLogsIndexRoute: AuthenticatedUsageLogsIndexRoute,
   AuthenticatedUsersIndexRoute: AuthenticatedUsersIndexRoute,
   AuthenticatedWalletIndexRoute: AuthenticatedWalletIndexRoute,

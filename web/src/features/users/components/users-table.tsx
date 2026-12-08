@@ -17,11 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { getRouteApi } from '@tanstack/react-router'
 import type { OnChangeFn, SortingState } from '@tanstack/react-table'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 
 import {
   DISABLED_ROW_DESKTOP,
@@ -30,9 +28,14 @@ import {
   useDataTable,
 } from '@/components/data-table'
 import { useMediaQuery } from '@/hooks'
+import { useRouteTableSearch } from '@/hooks/use-route-table-search'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
+import {
+  createServerError,
+  requireServerSuccess,
+} from '@/lib/server-error-message'
 
-import { getUsers, searchUsers } from '../api'
+import { getGroups, getUsers, searchUsers } from '../api'
 import {
   USER_STATUS,
   getUserStatusOptions,
@@ -43,8 +46,6 @@ import type { User, UserSortBy } from '../types'
 import { DataTableBulkActions } from './data-table-bulk-actions'
 import { useUsersColumns } from './users-columns'
 import { useUsers } from './users-provider'
-
-const route = getRouteApi('/_authenticated/users/')
 
 const USER_SORTABLE_COLUMNS = new Set<UserSortBy>([
   'id',
@@ -62,9 +63,10 @@ function isDisabledUserRow(user: User) {
 export function UsersTable() {
   const { t } = useTranslation()
   const columns = useUsersColumns()
-  const { refreshTrigger } = useUsers()
+  const { refreshTrigger, accountKind } = useUsers()
   const isMobile = useMediaQuery('(max-width: 640px)')
   const [sorting, setSorting] = useState<SortingState>([])
+  const { search, navigate } = useRouteTableSearch()
 
   const {
     globalFilter,
@@ -75,27 +77,53 @@ export function UsersTable() {
     onPaginationChange,
     ensurePageInRange,
   } = useTableUrlState({
-    search: route.useSearch(),
-    navigate: route.useNavigate(),
+    search,
+    navigate,
     pagination: { defaultPage: 1, defaultPageSize: isMobile ? 10 : 20 },
     globalFilter: { enabled: true, key: 'filter' },
     columnFilters: [
       { columnId: 'status', searchKey: 'status', type: 'array' },
       { columnId: 'role', searchKey: 'role', type: 'array' },
-      { columnId: 'group', searchKey: 'group', type: 'string' },
+      ...(accountKind === 'staff'
+        ? []
+        : [{ columnId: 'group', searchKey: 'group', type: 'array' as const }]),
     ],
   })
   const statusFilter =
     (columnFilters.find((filter) => filter.id === 'status')?.value as
       | string[]
       | undefined) ?? []
-  const roleFilter =
+  const roleFilterFromUrl =
     (columnFilters.find((filter) => filter.id === 'role')?.value as
       | string[]
       | undefined) ?? []
+  // 注册用户：仅 role=1。管理员：默认 role>=10（含 Root）；筛选「超级管理员」时精确匹配 100
+  const staffExactRole =
+    accountKind === 'staff'
+      ? roleFilterFromUrl.find((r) => r === '100')
+      : undefined
+  const roleFilter =
+    accountKind === 'customer'
+      ? ['1']
+      : accountKind === 'staff'
+        ? staffExactRole
+          ? [staffExactRole]
+          : []
+        : roleFilterFromUrl
+  const staffRoleMin = accountKind === 'staff' && !staffExactRole ? '10' : ''
   const groupFilter =
-    (columnFilters.find((filter) => filter.id === 'group')?.value as string) ??
-    ''
+    accountKind === 'staff'
+      ? []
+      : ((columnFilters.find((filter) => filter.id === 'group')?.value as
+          | string[]
+          | undefined) ?? [])
+
+  const { data: groupsData } = useQuery({
+    queryKey: ['groups'],
+    queryFn: async () => requireServerSuccess(await getGroups()),
+    staleTime: 5 * 60 * 1000,
+    enabled: accountKind !== 'staff',
+  })
 
   const sortParams = useMemo(() => {
     const activeSort = sorting[0]
@@ -123,11 +151,13 @@ export function UsersTable() {
   const { data, isLoading, isFetching } = useQuery({
     queryKey: [
       'users',
+      accountKind ?? 'all',
       pagination.pageIndex + 1,
       pagination.pageSize,
       globalFilter,
       statusFilter,
       roleFilter,
+      staffRoleMin,
       groupFilter,
       sortParams,
       refreshTrigger,
@@ -135,7 +165,10 @@ export function UsersTable() {
     queryFn: async () => {
       const hasFilter = globalFilter?.trim()
       const hasColumnFilter =
-        statusFilter.length > 0 || roleFilter.length > 0 || Boolean(groupFilter)
+        statusFilter.length > 0 ||
+        roleFilter.length > 0 ||
+        Boolean(staffRoleMin) ||
+        groupFilter.length > 0
       const params = {
         p: pagination.pageIndex + 1,
         page_size: pagination.pageSize,
@@ -149,15 +182,16 @@ export function UsersTable() {
               keyword: globalFilter,
               status: statusFilter[0] ?? '',
               role: roleFilter[0] ?? '',
-              group: groupFilter,
+              role_min: staffRoleMin,
+              group: groupFilter[0] ?? '',
             })
           : await getUsers(params)
 
       if (!result.success) {
-        toast.error(
-          result.message || `Failed to ${hasFilter ? 'search' : 'load'} users`
+        throw createServerError(
+          result,
+          t(hasFilter ? 'Failed to search users' : 'Failed to load users')
         )
-        return { items: [], total: 0 }
       }
 
       return {
@@ -224,21 +258,40 @@ export function UsersTable() {
             options: getUserStatusOptions(t),
             singleSelect: true,
           },
-          {
-            columnId: 'role',
-            title: t('Role'),
-            options: getUserRoleOptions(t),
-            singleSelect: true,
-          },
+          ...(accountKind === 'customer'
+            ? []
+            : [
+                {
+                  columnId: 'role',
+                  title: t('Role'),
+                  options:
+                    accountKind === 'staff'
+                      ? getUserRoleOptions(t).filter(
+                          (opt) => opt.value === '10' || opt.value === '100'
+                        )
+                      : getUserRoleOptions(t),
+                  singleSelect: true,
+                },
+                ...(accountKind === 'staff'
+                  ? []
+                  : [
+                      {
+                        columnId: 'group',
+                        title: t('User Group'),
+                        options: (groupsData?.data ?? []).map((group) => ({
+                          label: group,
+                          value: group,
+                        })),
+                        singleSelect: true,
+                      },
+                    ]),
+              ]),
         ],
       }}
-      getRowClassName={(row, { isMobile }) =>
-        isDisabledUserRow(row.original)
-          ? isMobile
-            ? DISABLED_ROW_MOBILE
-            : DISABLED_ROW_DESKTOP
-          : undefined
-      }
+      getRowClassName={(row, { isMobile }) => {
+        if (!isDisabledUserRow(row.original)) return undefined
+        return isMobile ? DISABLED_ROW_MOBILE : DISABLED_ROW_DESKTOP
+      }}
       bulkActions={<DataTableBulkActions table={table} />}
     />
   )

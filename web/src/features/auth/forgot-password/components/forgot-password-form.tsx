@@ -42,6 +42,9 @@ import {
 } from '@/features/auth/constants'
 import { useTurnstile } from '@/features/auth/hooks/use-turnstile'
 import { useCountdown } from '@/hooks/use-countdown'
+import { handleServerError } from '@/lib/handle-server-error'
+import { AuthOperationError } from '@/lib/secure-verification'
+import { createServerError } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
 export function ForgotPasswordForm({
@@ -79,12 +82,12 @@ export function ForgotPasswordForm({
       if (res?.success) {
         form.reset()
         startCountdown()
-        toast.success(t('Reset email sent, please check your inbox'))
+        toast.success('重置邮件已发送，请查收邮箱并按链接完成找回')
       } else {
-        toast.error(res?.message || t('Failed to send reset email'))
+        handleServerError(createServerError(res, '重置邮件发送失败'))
       }
     } catch (_error) {
-      // Errors are handled by global interceptor
+      handleServerError(AuthOperationError.from(_error, '重置邮件发送失败'))
     } finally {
       setIsLoading(false)
     }
@@ -101,10 +104,17 @@ export function ForgotPasswordForm({
           control={form.control}
           name='email'
           render={({ field }) => (
-            <FormItem>
-              <FormLabel>Email</FormLabel>
+            <FormItem className='gap-2'>
+              <FormLabel className='text-[color:var(--hf-auth-soft)]'>
+                注册邮箱
+              </FormLabel>
               <FormControl>
-                <Input placeholder='name@example.com' {...field} />
+                <Input
+                  className='h-11 rounded-xl'
+                  placeholder='请输入绑定邮箱'
+                  autoComplete='email'
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -113,12 +123,12 @@ export function ForgotPasswordForm({
 
         <Button
           type='submit'
-          className='mt-2'
+          className='hf-auth-btn mt-2 h-11 rounded-xl border-0 text-white hover:bg-transparent'
           disabled={isLoading || isActive || !turnstileReady}
         >
           {isActive
-            ? t('Resend ({{seconds}}s)', { seconds: secondsLeft })
-            : t('Send reset email')}
+            ? `${secondsLeft}s 后可重发`
+            : '发送重置邮件'}
           {isLoading ? <Loader2 className='animate-spin' /> : <ArrowRight />}
         </Button>
 

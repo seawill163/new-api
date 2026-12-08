@@ -1,7 +1,9 @@
 package common
 
 import (
+	"encoding/base64"
 	"errors"
+	"fmt"
 	"net/smtp"
 	"strings"
 
@@ -55,13 +57,15 @@ func (a *smtpAutoAuth) Next(fromServer []byte, more bool) ([]byte, error) {
 
 	switch a.mech {
 	case "LOGIN":
-		switch string(fromServer) {
-		case "Username:":
+		// 阿里企业邮等会发 Base64 挑战（如 VXNlcm5hbWU6 = "Username:"）
+		challenge := normalizeSMTPLoginChallenge(fromServer)
+		switch {
+		case isSMTPLoginUsernameChallenge(challenge):
 			return []byte(a.username), nil
-		case "Password:":
+		case isSMTPLoginPasswordChallenge(challenge):
 			return []byte(a.password), nil
 		default:
-			return nil, errors.New("unknown SMTP AUTH LOGIN challenge")
+			return nil, fmt.Errorf("unknown SMTP AUTH LOGIN challenge: %q", string(fromServer))
 		}
 	case "NTLM":
 		return ntlmssp.NewAuthenticateMessage(fromServer, a.username, a.password, nil)
@@ -80,4 +84,29 @@ func smtpServerSupportsAuth(server *smtp.ServerInfo, mechanism string) bool {
 		}
 	}
 	return false
+}
+
+func normalizeSMTPLoginChallenge(fromServer []byte) string {
+	raw := strings.TrimSpace(string(fromServer))
+	if raw == "" {
+		return ""
+	}
+	if decoded, err := base64.StdEncoding.DecodeString(raw); err == nil {
+		if text := strings.TrimSpace(string(decoded)); text != "" {
+			return text
+		}
+	}
+	return raw
+}
+
+func isSMTPLoginUsernameChallenge(challenge string) bool {
+	c := strings.TrimSpace(strings.TrimSuffix(challenge, ":"))
+	c = strings.ToLower(strings.ReplaceAll(c, " ", ""))
+	return c == "username" || c == "user"
+}
+
+func isSMTPLoginPasswordChallenge(challenge string) bool {
+	c := strings.TrimSpace(strings.TrimSuffix(challenge, ":"))
+	c = strings.ToLower(strings.ReplaceAll(c, " ", ""))
+	return c == "password" || c == "pass"
 }

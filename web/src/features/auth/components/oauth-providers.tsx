@@ -31,7 +31,6 @@ import { cn } from '@/lib/utils'
 
 import { useOAuthLogin } from '../hooks/use-oauth-login'
 import type { SystemStatus } from '../types'
-import { TelegramLoginDialog } from './telegram-login-dialog'
 
 type OAuthProvidersProps = {
   status: SystemStatus | null
@@ -40,6 +39,8 @@ type OAuthProvidersProps = {
   onWeChatLogin?: () => void
   isWeChatLoading?: boolean
   redirectTo?: string
+  /** Hide the built-in "Or continue with" divider (parent may render its own). */
+  showDivider?: boolean
 }
 
 type ProviderButton = {
@@ -57,6 +58,7 @@ export function OAuthProviders({
   onWeChatLogin,
   isWeChatLoading = false,
   redirectTo,
+  showDivider = true,
 }: OAuthProvidersProps) {
   const { t } = useTranslation()
   const {
@@ -69,10 +71,6 @@ export function OAuthProviders({
     handleLinuxDOLogin,
     handleTelegramLogin,
     handleCustomOAuthLogin,
-    isTelegramDialogOpen,
-    isTelegramPending,
-    handleTelegramAuthorization,
-    setIsTelegramDialogOpen,
   } = useOAuthLogin(status, redirectTo)
 
   const providerButtons: ProviderButton[] = []
@@ -150,8 +148,8 @@ export function OAuthProviders({
   if (providerButtons.length === 0) return null
 
   return (
-    <>
-      <div className={cn('space-y-3', className)}>
+    <div className={cn('space-y-3', className)}>
+      {showDivider ? (
         <div className='relative'>
           <div className='absolute inset-0 flex items-center'>
             <span className='w-full border-t' />
@@ -162,33 +160,25 @@ export function OAuthProviders({
             </span>
           </div>
         </div>
+      ) : null}
 
-        <div className='flex flex-col gap-2'>
-          {providerButtons.map(
-            ({ key, label, onClick, icon, disabled: extraDisabled }) => (
-              <Button
-                key={key}
-                variant='outline'
-                type='button'
-                disabled={disabled || isLoading || extraDisabled}
-                onClick={onClick}
-                className='h-11 w-full justify-center gap-2 rounded-lg'
-              >
-                {icon}
-                {label}
-              </Button>
-            )
-          )}
-        </div>
+      <div className='flex flex-col gap-2'>
+        {providerButtons.map(
+          ({ key, label, onClick, icon, disabled: extraDisabled }) => (
+            <Button
+              key={key}
+              variant='outline'
+              type='button'
+              disabled={disabled || isLoading || extraDisabled}
+              onClick={onClick}
+              className='h-11 w-full justify-center gap-2 rounded-xl border-[color:var(--hf-auth-line)] bg-white hover:bg-[color:var(--hf-auth-elevated)]'
+            >
+              {icon}
+              {label}
+            </Button>
+          )
+        )}
       </div>
-
-      <TelegramLoginDialog
-        open={isTelegramDialogOpen}
-        botName={status?.telegram_bot_name ?? ''}
-        pending={isTelegramPending}
-        onOpenChange={setIsTelegramDialogOpen}
-        onAuthorization={handleTelegramAuthorization}
-      />
-    </>
+    </div>
   )
 }

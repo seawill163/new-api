@@ -94,6 +94,56 @@ export function getDisplayGroupRatio(
   return minRatio === Number.POSITIVE_INFINITY ? 1 : minRatio
 }
 
+function minDiscount(rates: Array<number | null | undefined>): number | null {
+  let min = Number.POSITIVE_INFINITY
+  for (const discount of rates) {
+    if (
+      typeof discount === 'number' &&
+      Number.isFinite(discount) &&
+      discount > 0 &&
+      discount <= 1 &&
+      discount < min
+    ) {
+      min = discount
+    }
+  }
+  return min === Number.POSITIVE_INFINITY ? null : min
+}
+
+/**
+ * Best customer discount for the square (from channel suppliers).
+ */
+export function getBestCustomerDiscount(model: PricingModel): number | null {
+  const suppliers = model.suppliers
+  if (!Array.isArray(suppliers) || suppliers.length === 0) {
+    return null
+  }
+  return minDiscount(suppliers.map((item) => item.customer_discount))
+}
+
+export function getSupplierCount(model: PricingModel): number {
+  return Array.isArray(model.suppliers) ? model.suppliers.length : 0
+}
+
+/** Best save percent for square cards, e.g. 0.1 discount → 90. */
+export function getBestSavePercent(model: PricingModel): number | null {
+  const discount = getBestCustomerDiscount(model)
+  if (discount == null || !(discount > 0) || discount >= 1) {
+    return null
+  }
+  return Math.round((1 - discount) * 100)
+}
+
+/**
+ * Square card / summary price ratio: prefer catalog/Default discount, else group.
+ */
+export function getSquareDisplayRatio(
+  model: PricingModel,
+  selectedGroup?: string
+): number {
+  return getBestCustomerDiscount(model) ?? getDisplayGroupRatio(model, selectedGroup)
+}
+
 /**
  * Replace model placeholder in endpoint path
  */

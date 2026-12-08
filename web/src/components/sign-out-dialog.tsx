@@ -24,7 +24,12 @@ import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { logout } from '@/features/auth/api'
-import { clearAuthenticatedClientState } from '@/lib/auth-session'
+import {
+  beginIntentionalSignOut,
+  clearAuthenticatedClientState,
+  endIntentionalSignOut,
+} from '@/lib/auth-session'
+import { handleServerError } from '@/lib/handle-server-error'
 
 interface SignOutDialogProps {
   open: boolean
@@ -37,22 +42,48 @@ export function SignOutDialog({ open, onOpenChange }: SignOutDialogProps) {
   const queryClient = useQueryClient()
   const [isSigningOut, setIsSigningOut] = useState(false)
 
+  const finishSignOut = () => {
+    beginIntentionalSignOut()
+    clearAuthenticatedClientState(queryClient)
+    toast.dismiss('auth-session-expired')
+    toast.success(t('Signed out'))
+    void navigate({ to: '/sign-in', replace: true })
+  }
+
   const handleSignOut = async () => {
     setIsSigningOut(true)
+    beginIntentionalSignOut()
     try {
       const response = await logout()
       if (!response.success) {
-        toast.error(response.message || t('Failed to sign out session'))
+        endIntentionalSignOut()
+        handleServerError(response, t('Failed to sign out session'))
         return
       }
-
-      clearAuthenticatedClientState(queryClient)
-      toast.success(t('Signed out'))
-      void navigate({ to: '/sign-in', replace: true })
+      finishSignOut()
     } catch (error: unknown) {
-      toast.error(
-        error instanceof Error ? error.message : t('Failed to sign out session')
-      )
+      const code =
+        error &&
+        typeof error === 'object' &&
+        'response' in error &&
+        error.response &&
+        typeof error.response === 'object' &&
+        'data' in error.response &&
+        error.response.data &&
+        typeof error.response.data === 'object' &&
+        'code' in error.response.data
+          ? String((error.response.data as { code?: unknown }).code ?? '')
+          : ''
+      if (
+        code === 'AUTH_UNAUTHORIZED' ||
+        code === 'AUTH_SESSION_REVOKED' ||
+        code === 'AUTH_TOKEN_EXPIRED'
+      ) {
+        finishSignOut()
+        return
+      }
+      endIntentionalSignOut()
+      handleServerError(error, t('Failed to sign out session'))
     } finally {
       setIsSigningOut(false)
     }

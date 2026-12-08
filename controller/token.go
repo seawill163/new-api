@@ -1,20 +1,22 @@
 package controller
 
 import (
-	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 
 	"github.com/gin-gonic/gin"
+	"github.com/shopspring/decimal"
 )
 
 type tokenAutoGroupsInput struct {
@@ -31,14 +33,47 @@ func (input *tokenAutoGroupsInput) UnmarshalJSON(data []byte) error {
 	return common.Unmarshal(data, &input.Groups)
 }
 
+type tokenPreferredChannelsInput struct {
+	Set bool
+	IDs []int
+}
+
+func (input *tokenPreferredChannelsInput) UnmarshalJSON(data []byte) error {
+	input.Set = true
+	if strings.TrimSpace(string(data)) == "null" {
+		input.IDs = nil
+		return nil
+	}
+	return common.Unmarshal(data, &input.IDs)
+}
+
 type tokenRequest struct {
 	model.Token
-	AutoGroups tokenAutoGroupsInput `json:"auto_groups"`
+	AutoGroups        tokenAutoGroupsInput        `json:"auto_groups"`
+	PreferredChannels tokenPreferredChannelsInput `json:"preferred_channels"`
+	IgnoredChannels   tokenPreferredChannelsInput `json:"ignored_channels"`
+	// 指针区分“未传”和显式 false：新建时未传即开启，更新时未传则保留原值。
+	AllowUserQuotaQuery *bool `json:"allow_user_quota_query"`
 }
 
 type tokenResponse struct {
 	*model.Token
-	AutoGroups []string `json:"auto_groups"`
+	AutoGroups        []string `json:"auto_groups"`
+	PreferredChannels []int    `json:"preferred_channels"`
+	IgnoredChannels   []int    `json:"ignored_channels"`
+}
+
+const maxTokenPreferredChannels = 50
+const maxTokenIgnoredChannels = 50
+
+func maxTokenQuota() int {
+	quota, err := common.WalletQuotaFromDecimalStrict(
+		decimal.NewFromInt(1_000_000_000).Mul(decimal.NewFromFloat(common.QuotaPerUnit)),
+	)
+	if err != nil {
+		return common.MaxWalletQuota
+	}
+	return quota
 }
 
 func buildMaskedTokenResponse(token *model.Token) *tokenResponse {
@@ -47,15 +82,130 @@ func buildMaskedTokenResponse(token *model.Token) *tokenResponse {
 	}
 	maskedToken := *token
 	maskedToken.Key = token.GetMaskedKey()
+	maskedToken.RoutingMode = token.GetRoutingMode()
+	maskedToken.RoutingStrategy = token.GetRoutingStrategy()
 	autoGroups, err := token.GetAutoGroups()
 	if err != nil {
-		common.SysError(fmt.Sprintf("failed to parse auto groups for token %d: %v", token.Id, err))
+		common.SysError(common.LogText("failed to parse auto groups for token %d: %v", token.Id, err))
 		autoGroups = nil
 	}
 	if len(autoGroups) == 0 {
 		autoGroups = nil
 	}
-	return &tokenResponse{Token: &maskedToken, AutoGroups: autoGroups}
+	preferredChannels, err := token.GetPreferredChannels()
+	if err != nil {
+		common.SysError(common.LogText("failed to parse preferred channels for token %d: %v", token.Id, err))
+		preferredChannels = nil
+	}
+	if len(preferredChannels) == 0 {
+		preferredChannels = nil
+	}
+	ignoredChannels, err := token.GetIgnoredChannels()
+	if err != nil {
+		common.SysError(common.LogText("failed to parse ignored channels for token %d: %v", token.Id, err))
+		ignoredChannels = nil
+	}
+	if len(ignoredChannels) == 0 {
+		ignoredChannels = nil
+	}
+	return &tokenResponse{
+		Token:             &maskedToken,
+		AutoGroups:        autoGroups,
+		PreferredChannels: preferredChannels,
+		IgnoredChannels:   ignoredChannels,
+	}
+}
+
+func validateEnabledChannelIDs(c *gin.Context, ids []int, maxCount int, emptyOK bool) ([]int, bool) {
+	if len(ids) == 0 {
+		if emptyOK {
+			return nil, true
+		}
+		common.ApiErrorT(c, "Select at least one supplier")
+		return nil, false
+	}
+	if len(ids) > maxCount {
+		if emptyOK {
+			common.ApiErrorT(c, "A token can ignore at most {{max}} suppliers", map[string]any{"max": maxCount})
+		} else {
+			common.ApiErrorT(c, "A token can select at most {{max}} suppliers", map[string]any{"max": maxCount})
+		}
+		return nil, false
+	}
+	seen := make(map[int]struct{}, len(ids))
+	clean := make([]int, 0, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			common.ApiErrorT(c, "Invalid supplier id")
+			return nil, false
+		}
+		if _, ok := seen[id]; ok {
+			common.ApiErrorT(c, "Supplier list must not contain duplicates")
+			return nil, false
+		}
+		seen[id] = struct{}{}
+		clean = append(clean, id)
+	}
+	channels, err := model.GetChannelsByIds(clean)
+	if err != nil {
+		common.ApiError(c, err)
+		return nil, false
+	}
+	byID := make(map[int]*model.Channel, len(channels))
+	for _, channel := range channels {
+		byID[channel.Id] = channel
+	}
+	for _, id := range clean {
+		channel, ok := byID[id]
+		if !ok || channel.Status != common.ChannelStatusEnabled {
+			common.ApiErrorT(c, "Supplier {{id}} is unavailable", map[string]any{"id": id})
+			return nil, false
+		}
+	}
+	return clean, true
+}
+
+func applyTokenRouting(c *gin.Context, token *model.Token, request tokenRequest) bool {
+	mode := model.NormalizeRoutingMode(request.RoutingMode)
+	strategy := model.NormalizeRoutingStrategy(request.RoutingStrategy)
+	token.SetRoutingMode(mode)
+	token.SetRoutingStrategy(strategy)
+
+	switch mode {
+	case model.RoutingModeManual:
+		ids := request.PreferredChannels.IDs
+		if !request.PreferredChannels.Set {
+			ids = nil
+		}
+		clean, ok := validateEnabledChannelIDs(c, ids, maxTokenPreferredChannels, false)
+		if !ok {
+			return false
+		}
+		if err := token.SetPreferredChannels(clean); err != nil {
+			common.ApiError(c, err)
+			return false
+		}
+		_ = token.SetPreferredModelGroups(nil)
+		_ = token.SetIgnoredChannels(nil)
+		_ = token.SetIgnoredModelGroups(nil)
+	default:
+		_ = token.SetPreferredChannels(nil)
+		_ = token.SetPreferredModelGroups(nil)
+		ignored := request.IgnoredChannels.IDs
+		if !request.IgnoredChannels.Set {
+			ignored = nil
+		}
+		clean, ok := validateEnabledChannelIDs(c, ignored, maxTokenIgnoredChannels, true)
+		if !ok {
+			return false
+		}
+		if err := token.SetIgnoredChannels(clean); err != nil {
+			common.ApiError(c, err)
+			return false
+		}
+		_ = token.SetIgnoredModelGroups(nil)
+	}
+	return true
 }
 
 func buildMaskedTokenResponses(tokens []*model.Token) []*tokenResponse {
@@ -87,7 +237,7 @@ func setTokenAutoGroups(c *gin.Context, token *model.Token, groups []string) boo
 
 	maxCount := setting.GetMaxTokenAutoGroups()
 	if len(groups) > maxCount {
-		common.ApiErrorI18n(c, i18n.MsgTokenAutoGroupsTooMany, map[string]any{"Max": maxCount})
+		common.ApiErrorT(c, "A token can select at most {{max}} Auto groups", map[string]any{"max": maxCount})
 		return false
 	}
 
@@ -99,12 +249,12 @@ func setTokenAutoGroups(c *gin.Context, token *model.Token, groups []string) boo
 	seen := make(map[string]struct{}, len(groups))
 	for _, group := range groups {
 		if _, ok := seen[group]; ok {
-			common.ApiErrorI18n(c, i18n.MsgTokenAutoGroupsDuplicate, map[string]any{"Group": group})
+			common.ApiErrorT(c, "Auto group {{group}} is duplicated", map[string]any{"group": group})
 			return false
 		}
 		seen[group] = struct{}{}
 		if !service.IsUserSelectableGroup(userGroup, group) {
-			common.ApiErrorI18n(c, i18n.MsgTokenAutoGroupsInvalid, map[string]any{"Group": group})
+			common.ApiErrorT(c, "Auto group {{group}} is unavailable or unauthorized", map[string]any{"group": group})
 			return false
 		}
 	}
@@ -186,6 +336,9 @@ func GetTokenKey(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	params := tokenAuditParams(c)
+	params["id"], params["name"] = token.Id, token.Name
+	common.SetContextKey(c, constant.ContextKeyTokenAuditSucceeded, true)
 	common.ApiSuccess(c, gin.H{
 		"key": token.GetFullKey(),
 	})
@@ -234,7 +387,7 @@ func GetTokenUsage(c *gin.Context) {
 
 	token, err := model.GetTokenByKey(strings.TrimPrefix(tokenKey, "sk-"), false)
 	if err != nil {
-		common.SysError("failed to get token by key: " + err.Error())
+		common.SysError(common.LogText("failed to get token by key: %s", err.Error()))
 		common.ApiErrorI18n(c, i18n.MsgTokenGetInfoFailed)
 		return
 	}
@@ -244,20 +397,39 @@ func GetTokenUsage(c *gin.Context) {
 		expiredAt = 0
 	}
 
+	data := gin.H{
+		"object":               "token_usage",
+		"name":                 token.Name,
+		"total_granted":        token.RemainQuota + token.UsedQuota,
+		"total_used":           token.UsedQuota,
+		"total_available":      token.RemainQuota,
+		"unlimited_quota":      token.UnlimitedQuota,
+		"model_limits":         token.GetModelLimitsMap(),
+		"model_limits_enabled": token.ModelLimitsEnabled,
+		"expires_at":           expiredAt,
+	}
+	// 用户额度只在令牌允许时返回；IP 白名单已由 TokenAuthReadOnly 检查。
+	if token.AllowUserQuotaQuery {
+		userQuota, err := model.GetUserQuota(token.UserId, false)
+		var userUsedQuota int
+		if err == nil {
+			userUsedQuota, err = model.GetUserUsedQuota(token.UserId)
+		}
+		if err != nil {
+			common.SysError(common.LogText("failed to get user quota: %s", err.Error()))
+			common.ApiErrorI18n(c, i18n.MsgTokenGetInfoFailed)
+			return
+		}
+		data["user_quota"] = gin.H{
+			"total_available": userQuota,
+			"total_used":      userUsedQuota,
+		}
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code":    true,
 		"message": "ok",
-		"data": gin.H{
-			"object":               "token_usage",
-			"name":                 token.Name,
-			"total_granted":        token.RemainQuota + token.UsedQuota,
-			"total_used":           token.UsedQuota,
-			"total_available":      token.RemainQuota,
-			"unlimited_quota":      token.UnlimitedQuota,
-			"model_limits":         token.GetModelLimitsMap(),
-			"model_limits_enabled": token.ModelLimitsEnabled,
-			"expires_at":           expiredAt,
-		},
+		"data":    data,
 	})
 }
 
@@ -270,18 +442,20 @@ func AddToken(c *gin.Context) {
 	}
 	token := request.Token
 	if len(token.Name) > 50 {
-		common.ApiErrorI18n(c, i18n.MsgTokenNameTooLong)
+		common.ApiErrorT(c, "Token name is too long")
 		return
 	}
+	params := tokenAuditParams(c)
+	params["name"] = token.Name
 	// 非无限额度时，检查额度值是否超出有效范围
 	if !token.UnlimitedQuota {
 		if token.RemainQuota < 0 {
-			common.ApiErrorI18n(c, i18n.MsgTokenQuotaNegative)
+			common.ApiErrorT(c, "Quota value cannot be negative")
 			return
 		}
-		maxQuotaValue := int((1000000000 * common.QuotaPerUnit))
+		maxQuotaValue := maxTokenQuota()
 		if token.RemainQuota > maxQuotaValue {
-			common.ApiErrorI18n(c, i18n.MsgTokenQuotaExceedMax, map[string]any{"Max": maxQuotaValue})
+			common.ApiErrorT(c, "Quota value exceeds valid range, maximum is {{max}}", map[string]any{"max": logger.FormatQuota(maxQuotaValue)})
 			return
 		}
 	}
@@ -293,24 +467,20 @@ func AddToken(c *gin.Context) {
 		return
 	}
 	if int(count) >= maxTokens {
-		c.JSON(http.StatusOK, gin.H{
-			"success": false,
-			"message": fmt.Sprintf("已达到最大令牌数量限制 (%d)", maxTokens),
-		})
+		common.ApiErrorT(c, "Maximum number of tokens reached ({{max}})", map[string]any{"max": maxTokens})
 		return
 	}
-	if token.Group == "auto" {
-		if !setTokenAutoGroups(c, &token, request.AutoGroups.Groups) {
-			return
-		}
-	} else {
-		token.CrossGroupRetry = false
-		_ = token.SetAutoGroups(nil)
+	// Supplier-based keys do not use token groups / Auto routing.
+	token.Group = ""
+	token.CrossGroupRetry = false
+	_ = token.SetAutoGroups(nil)
+	if !applyTokenRouting(c, &token, request) {
+		return
 	}
 	key, err := common.GenerateKey()
 	if err != nil {
-		common.ApiErrorI18n(c, i18n.MsgTokenGenerateFailed)
-		common.SysLog("failed to generate token key: " + err.Error())
+		common.ApiErrorT(c, "Failed to generate token")
+		common.SysLog(common.LogText("failed to generate token key: %s", err.Error()))
 		return
 	}
 	cleanToken := model.Token{
@@ -328,12 +498,19 @@ func AddToken(c *gin.Context) {
 		Group:              token.Group,
 		CrossGroupRetry:    token.CrossGroupRetry,
 		AutoGroups:         token.AutoGroups,
+		PreferredChannels: token.PreferredChannels,
+		RoutingMode:       token.RoutingMode,
+		RoutingStrategy:   token.RoutingStrategy,
+		IgnoredChannels:   token.IgnoredChannels,
 	}
+	cleanToken.AllowUserQuotaQuery = request.AllowUserQuotaQuery == nil || *request.AllowUserQuotaQuery
 	err = cleanToken.Insert()
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
+	params["id"] = cleanToken.Id
+	common.SetContextKey(c, constant.ContextKeyTokenAuditSucceeded, true)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -343,11 +520,19 @@ func AddToken(c *gin.Context) {
 func DeleteToken(c *gin.Context) {
 	id, _ := strconv.Atoi(c.Param("id"))
 	userId := c.GetInt("id")
-	err := model.DeleteTokenById(id, userId)
+	token, err := model.GetTokenByIds(id, userId)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
+	params := tokenAuditParams(c)
+	params["id"], params["name"] = token.Id, token.Name
+	err = token.Delete()
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.SetContextKey(c, constant.ContextKeyTokenAuditSucceeded, true)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -364,18 +549,22 @@ func UpdateToken(c *gin.Context) {
 		return
 	}
 	token := request.Token
+	params := tokenAuditParams(c)
+	if token.Id > 0 {
+		params["id"] = token.Id
+	}
 	if len(token.Name) > 50 {
-		common.ApiErrorI18n(c, i18n.MsgTokenNameTooLong)
+		common.ApiErrorT(c, "Token name is too long")
 		return
 	}
 	if !token.UnlimitedQuota {
 		if token.RemainQuota < 0 {
-			common.ApiErrorI18n(c, i18n.MsgTokenQuotaNegative)
+			common.ApiErrorT(c, "Quota value cannot be negative")
 			return
 		}
-		maxQuotaValue := int((1000000000 * common.QuotaPerUnit))
+		maxQuotaValue := maxTokenQuota()
 		if token.RemainQuota > maxQuotaValue {
-			common.ApiErrorI18n(c, i18n.MsgTokenQuotaExceedMax, map[string]any{"Max": maxQuotaValue})
+			common.ApiErrorT(c, "Quota value exceeds valid range, maximum is {{max}}", map[string]any{"max": logger.FormatQuota(maxQuotaValue)})
 			return
 		}
 	}
@@ -384,13 +573,15 @@ func UpdateToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	params["name"] = cleanToken.Name
+	previous := *cleanToken
 	if token.Status == common.TokenStatusEnabled {
 		if cleanToken.Status == common.TokenStatusExpired && cleanToken.ExpiredTime <= common.GetTimestamp() && cleanToken.ExpiredTime != -1 {
-			common.ApiErrorI18n(c, i18n.MsgTokenExpiredCannotEnable)
+			common.ApiErrorT(c, "Token has expired and cannot be enabled. Please modify the expiration time or set it to never expire")
 			return
 		}
 		if cleanToken.Status == common.TokenStatusExhausted && cleanToken.RemainQuota <= 0 && !cleanToken.UnlimitedQuota {
-			common.ApiErrorI18n(c, i18n.MsgTokenExhaustedCannotEable)
+			common.ApiErrorT(c, "Token quota is exhausted and cannot be enabled. Please modify the remaining quota or set it to unlimited")
 			return
 		}
 	}
@@ -405,15 +596,15 @@ func UpdateToken(c *gin.Context) {
 		cleanToken.ModelLimitsEnabled = token.ModelLimitsEnabled
 		cleanToken.ModelLimits = token.ModelLimits
 		cleanToken.AllowIps = token.AllowIps
-		cleanToken.Group = token.Group
-		cleanToken.CrossGroupRetry = token.CrossGroupRetry
-		if token.Group != "auto" {
-			cleanToken.CrossGroupRetry = false
-			_ = cleanToken.SetAutoGroups(nil)
-		} else if request.AutoGroups.Set {
-			if !setTokenAutoGroups(c, cleanToken, request.AutoGroups.Groups) {
-				return
-			}
+		if request.AllowUserQuotaQuery != nil {
+			cleanToken.AllowUserQuotaQuery = *request.AllowUserQuotaQuery
+		}
+		// Supplier-based keys do not use token groups / Auto routing.
+		cleanToken.Group = ""
+		cleanToken.CrossGroupRetry = false
+		_ = cleanToken.SetAutoGroups(nil)
+		if !applyTokenRouting(c, cleanToken, request) {
+			return
 		}
 	}
 	err = cleanToken.Update()
@@ -421,6 +612,39 @@ func UpdateToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	params["name"] = cleanToken.Name
+	if statusOnly != "" {
+		params["from"], params["to"] = previous.Status, cleanToken.Status
+	} else {
+		changedFields := []string{}
+		for _, field := range []struct {
+			name    string
+			changed bool
+		}{
+			{"name", previous.Name != cleanToken.Name},
+			{"expired_time", previous.ExpiredTime != cleanToken.ExpiredTime},
+			{"remain_quota", previous.RemainQuota != cleanToken.RemainQuota},
+			{"unlimited_quota", previous.UnlimitedQuota != cleanToken.UnlimitedQuota},
+			{"model_limits_enabled", previous.ModelLimitsEnabled != cleanToken.ModelLimitsEnabled},
+			{"model_limits", previous.ModelLimits != cleanToken.ModelLimits},
+			{"allow_ips", (previous.AllowIps == nil) != (cleanToken.AllowIps == nil) ||
+				(previous.AllowIps != nil && cleanToken.AllowIps != nil && *previous.AllowIps != *cleanToken.AllowIps)},
+			{"allow_user_quota_query", previous.AllowUserQuotaQuery != cleanToken.AllowUserQuotaQuery},
+			{"group", previous.Group != cleanToken.Group},
+			{"cross_group_retry", previous.CrossGroupRetry != cleanToken.CrossGroupRetry},
+			{"auto_groups", previous.AutoGroups != cleanToken.AutoGroups},
+			{"preferred_channels", previous.PreferredChannels != cleanToken.PreferredChannels},
+			{"routing_mode", previous.RoutingMode != cleanToken.RoutingMode},
+			{"routing_strategy", previous.RoutingStrategy != cleanToken.RoutingStrategy},
+			{"ignored_channels", previous.IgnoredChannels != cleanToken.IgnoredChannels},
+		} {
+			if field.changed {
+				changedFields = append(changedFields, field.name)
+			}
+		}
+		params["changed_fields"] = changedFields
+	}
+	common.SetContextKey(c, constant.ContextKeyTokenAuditSucceeded, true)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -434,8 +658,13 @@ type TokenBatch struct {
 
 func DeleteTokenBatch(c *gin.Context) {
 	tokenBatch := TokenBatch{}
-	if err := c.ShouldBindJSON(&tokenBatch); err != nil || len(tokenBatch.Ids) == 0 {
-		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+	if err := c.ShouldBindJSON(&tokenBatch); err != nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	params := tokenBatchAuditParams(c, tokenBatch.Ids)
+	if len(tokenBatch.Ids) == 0 {
+		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
 	userId := c.GetInt("id")
@@ -444,6 +673,8 @@ func DeleteTokenBatch(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	params["count"] = count
+	common.SetContextKey(c, constant.ContextKeyTokenAuditSucceeded, true)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -451,14 +682,115 @@ func DeleteTokenBatch(c *gin.Context) {
 	})
 }
 
+// TokenSupplierOption is one upstream channel shown in the API-key supplier picker.
+type TokenSupplierOption struct {
+	ChannelId        int      `json:"channel_id"`
+	ChannelName      string   `json:"channel_name"`
+	CustomerDiscount float64  `json:"customer_discount"`
+	Models           []string `json:"models"`
+	VendorNames      []string `json:"vendor_names"`
+}
+
+// GetTokenSuppliers returns enabled upstream suppliers for the create/edit API key picker.
+// Picker UI: top tabs filter by vendor/厂家; selectable rows are channels.
+func GetTokenSuppliers(c *gin.Context) {
+	pricing := model.GetPricing()
+	vendors := model.GetVendors()
+	vendorNameByID := make(map[int]string, len(vendors))
+	for _, vendor := range vendors {
+		vendorNameByID[vendor.ID] = vendor.Name
+	}
+
+	type supplierAgg struct {
+		ChannelId        int
+		ChannelName      string
+		CustomerDiscount float64
+		Models           map[string]struct{}
+		Vendors          map[string]struct{}
+	}
+	byChannel := make(map[int]*supplierAgg)
+
+	for _, item := range pricing {
+		for _, supplier := range item.Suppliers {
+			if supplier.ChannelId <= 0 {
+				continue
+			}
+			agg, ok := byChannel[supplier.ChannelId]
+			if !ok {
+				agg = &supplierAgg{
+					ChannelId:        supplier.ChannelId,
+					ChannelName:      supplier.ChannelName,
+					CustomerDiscount: supplier.CustomerDiscount,
+					Models:           make(map[string]struct{}),
+					Vendors:          make(map[string]struct{}),
+				}
+				byChannel[supplier.ChannelId] = agg
+			}
+			if supplier.ChannelName != "" {
+				agg.ChannelName = supplier.ChannelName
+			}
+			if supplier.CustomerDiscount > 0 &&
+				(agg.CustomerDiscount <= 0 || supplier.CustomerDiscount < agg.CustomerDiscount) {
+				agg.CustomerDiscount = supplier.CustomerDiscount
+			}
+			if item.ModelName != "" {
+				agg.Models[item.ModelName] = struct{}{}
+			}
+			if name := vendorNameByID[item.VendorID]; name != "" {
+				agg.Vendors[name] = struct{}{}
+			}
+		}
+	}
+
+	options := make([]TokenSupplierOption, 0, len(byChannel))
+	for _, agg := range byChannel {
+		models := make([]string, 0, len(agg.Models))
+		for name := range agg.Models {
+			models = append(models, name)
+		}
+		sort.Strings(models)
+		vendorNames := make([]string, 0, len(agg.Vendors))
+		for name := range agg.Vendors {
+			vendorNames = append(vendorNames, name)
+		}
+		sort.Strings(vendorNames)
+		options = append(options, TokenSupplierOption{
+			ChannelId:        agg.ChannelId,
+			ChannelName:      agg.ChannelName,
+			CustomerDiscount: agg.CustomerDiscount,
+			Models:           models,
+			VendorNames:      vendorNames,
+		})
+	}
+	sort.Slice(options, func(i, j int) bool {
+		if options[i].ChannelName == options[j].ChannelName {
+			return options[i].ChannelId < options[j].ChannelId
+		}
+		return options[i].ChannelName < options[j].ChannelName
+	})
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "",
+		"data": gin.H{
+			"suppliers": options,
+		},
+	})
+}
+
 func GetTokenKeysBatch(c *gin.Context) {
 	tokenBatch := TokenBatch{}
-	if err := c.ShouldBindJSON(&tokenBatch); err != nil || len(tokenBatch.Ids) == 0 {
-		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+	if err := c.ShouldBindJSON(&tokenBatch); err != nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	params := tokenBatchAuditParams(c, tokenBatch.Ids)
+	if len(tokenBatch.Ids) == 0 {
+		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
 	if len(tokenBatch.Ids) > 100 {
-		common.ApiErrorI18n(c, i18n.MsgBatchTooMany, map[string]any{"Max": 100})
+		common.ApiErrorT(c, "Too many items in batch request, maximum is {{max}}", map[string]any{"max": 100})
 		return
 	}
 	userId := c.GetInt("id")
@@ -468,8 +800,13 @@ func GetTokenKeysBatch(c *gin.Context) {
 		return
 	}
 	keysMap := make(map[int]string)
+	returnedIDs := make([]int, 0, len(tokens))
 	for _, t := range tokens {
 		keysMap[t.Id] = t.GetFullKey()
+		returnedIDs = append(returnedIDs, t.Id)
 	}
+	params["count"] = len(tokens)
+	params["returned_ids"] = returnedIDs
+	common.SetContextKey(c, constant.ContextKeyTokenAuditSucceeded, true)
 	common.ApiSuccess(c, gin.H{"keys": keysMap})
 }

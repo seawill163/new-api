@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { Pencil } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -31,8 +31,10 @@ import {
   sideDrawerFormClassName,
   sideDrawerHeaderClassName,
 } from '@/components/drawer-layout'
+import { PermissionMatrix } from '@/components/permission-matrix'
+import { listAdminRoles } from '@/features/admin-roles/api'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Combobox } from '@/components/ui/combobox'
 import {
   Form,
   FormControl,
@@ -68,10 +70,14 @@ import {
   EMPTY_PERMISSION_CATALOG,
   hasPermission,
   normalizeAdminPermissions,
+  type AdminPermissionMatrix,
 } from '@/lib/admin-permissions'
-import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
-import { formatQuota, parseQuotaFromDollars } from '@/lib/format'
+import { formatNativeWalletQuota } from '@/lib/format'
+import { handleServerError } from '@/lib/handle-server-error'
+import { accountPasswordSchema } from '@/lib/password-policy'
 import { ROLE } from '@/lib/roles'
+import { AuthOperationError } from '@/lib/secure-verification'
+import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
 import {
@@ -81,7 +87,12 @@ import {
   getGroups,
   getPermissionCatalog,
 } from '../api'
-import { BINDING_FIELDS, ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
+import {
+  BINDING_FIELDS,
+  DEFAULT_GROUP,
+  ERROR_MESSAGES,
+  SUCCESS_MESSAGES,
+} from '../constants'
 import {
   userFormSchema,
   type UserFormValues,
@@ -89,7 +100,7 @@ import {
   transformFormDataToPayload,
   transformUserToFormDefaults,
 } from '../lib'
-import { type User } from '../types'
+import type { User } from '../types'
 import { UserQuotaDialog } from './user-quota-dialog'
 import { useUsers } from './users-provider'
 
@@ -106,26 +117,33 @@ export function UsersMutateDrawer({
 }: UsersMutateDrawerProps) {
   const { t } = useTranslation()
   const isUpdate = !!currentRow
-  const { triggerRefresh } = useUsers()
+  const { triggerRefresh, requestVerification, accountKind } = useUsers()
   const currentUser = useAuthStore((s) => s.auth.user)
+  const createRole =
+    accountKind === 'staff'
+      ? ROLE.ADMIN
+      : accountKind === 'customer'
+        ? ROLE.USER
+        : undefined
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [quotaDialogOpen, setQuotaDialogOpen] = useState(false)
+  const [quotaDialogCurrency, setQuotaDialogCurrency] = useState<'USD' | 'CNY'>(
+    'USD'
+  )
+  const [walletUser, setWalletUser] = useState<User | undefined>(currentRow)
+  // Matrix as loaded from the server; an unchanged matrix is not resubmitted so
+  // routine edits of an administrator do not require step-up verification.
+  const loadedPermissions = useRef<AdminPermissionMatrix | undefined>(undefined)
 
-  // Fetch groups
+  // Fetch groups（管理员账号不编辑分组，无需拉取）
   const { data: groupsData } = useQuery({
     queryKey: ['groups'],
-    queryFn: getGroups,
+    queryFn: async () => requireServerSuccess(await getGroups()),
     staleTime: 5 * 60 * 1000,
+    enabled: accountKind !== 'staff',
   })
 
   const groups = groupsData?.data || []
-
-  // Permission catalog is owned by the backend; fetched once and reused.
-  const { data: permissionCatalog = EMPTY_PERMISSION_CATALOG } = useQuery({
-    queryKey: ['admin-permission-catalog'],
-    queryFn: getPermissionCatalog,
-    staleTime: 5 * 60 * 1000,
-  })
 
   const form = useForm<UserFormValues>({
     resolver: zodResolver(userFormSchema),
@@ -135,49 +153,141 @@ export function UsersMutateDrawer({
   // Load existing data when updating
   useEffect(() => {
     if (open && isUpdate && currentRow) {
+      setWalletUser(currentRow)
       // For update, fetch fresh data
-      getUser(currentRow.id).then((result) => {
-        if (result.success && result.data) {
-          form.reset(transformUserToFormDefaults(result.data))
-        }
-      })
+      getUser(currentRow.id)
+        .then((result) => {
+          if (result.success && result.data) {
+            loadedPermissions.current = result.data.admin_permissions
+            setWalletUser(result.data)
+            form.reset(transformUserToFormDefaults(result.data))
+          } else {
+            handleServerError(result, t('Failed to load'))
+          }
+        })
+        .catch((error) => handleServerError(error, t('Failed to load')))
     } else if (open && !isUpdate) {
-      // For create, reset to defaults
-      form.reset(USER_FORM_DEFAULT_VALUES)
+      loadedPermissions.current = undefined
+      setWalletUser(undefined)
+      form.reset({
+        ...USER_FORM_DEFAULT_VALUES,
+        role: createRole ?? USER_FORM_DEFAULT_VALUES.role,
+        admin_role_id: null,
+      })
     }
-  }, [open, isUpdate, currentRow, form])
+  }, [open, isUpdate, currentRow, form, t, createRole])
 
-  const { meta: currencyMeta } = getCurrencyDisplay()
-  const currencyLabel = getCurrencyLabel()
-  const tokensOnly = currencyMeta.kind === 'tokens'
-
-  const currentQuotaRaw = form.watch('quota_dollars') || 0
   const selectedRole = form.watch('role')
   const canEditAdminPermissions = currentUser?.role === ROLE.SUPER_ADMIN
-  const targetIsAdmin = (selectedRole ?? currentRow?.role ?? 0) >= ROLE.ADMIN
+  const effectiveRole =
+    !isUpdate && createRole !== undefined
+      ? createRole
+      : (selectedRole ?? currentRow?.role ?? 0)
+  const targetIsAdmin = effectiveRole >= ROLE.ADMIN
+  // 非超管不得改初始化超级管理员密码
+  const canChangePassword =
+    !isUpdate ||
+    (currentRow?.role ?? 0) < ROLE.SUPER_ADMIN ||
+    currentUser?.role === ROLE.SUPER_ADMIN
+  const lockRoleOnCreate = createRole !== undefined
+  const adminRolesQuery = useQuery({
+    queryKey: ['admin-roles'],
+    queryFn: async () => {
+      const res = await listAdminRoles()
+      return res?.data ?? []
+    },
+    enabled: open && targetIsAdmin,
+  })
+  const { data: permissionCatalog = EMPTY_PERMISSION_CATALOG } = useQuery({
+    queryKey: ['authz-catalog'],
+    queryFn: getPermissionCatalog,
+    enabled: open && canEditAdminPermissions && targetIsAdmin,
+    staleTime: 5 * 60 * 1000,
+  })
 
   const onSubmit = async (data: UserFormValues) => {
-    if (!isUpdate) {
-      const passwordLength = data.password?.length || 0
-      if (passwordLength < 8 || passwordLength > 20) {
+    const password = canChangePassword ? data.password : ''
+    if (!isUpdate || password) {
+      if (!accountPasswordSchema.safeParse(password ?? '').success) {
         form.setError('password', {
           type: 'manual',
-          message: t('Password must be between 8 and 20 characters'),
+          message: t('Password must contain between 8 and 128 characters.'),
         })
         return
       }
     }
 
+    const submitData: UserFormValues = {
+      ...data,
+      password: password || '',
+      role: !isUpdate && createRole !== undefined ? createRole : data.role,
+      // 管理员不可调用 API，固定 default，不暴露路由分组编辑
+      group: accountKind === 'staff' ? DEFAULT_GROUP : data.group,
+    }
+
+    if (!isUpdate && accountKind === 'staff' && !submitData.admin_role_id) {
+      form.setError('admin_role_id', {
+        type: 'manual',
+        message: '请选择管理角色',
+      })
+      return
+    }
+
     setIsSubmitting(true)
     try {
       const payload = transformFormDataToPayload(
-        data,
+        submitData,
         currentRow?.id,
-        permissionCatalog
+        canEditAdminPermissions ? permissionCatalog : undefined
       )
+      if (
+        isUpdate &&
+        payload.admin_permissions &&
+        JSON.stringify(payload.admin_permissions) ===
+          JSON.stringify(
+            normalizeAdminPermissions(
+              loadedPermissions.current,
+              permissionCatalog
+            )
+          )
+      ) {
+        delete payload.admin_permissions
+      }
+      // Resetting a password, rewriting admin permissions, or creating an
+      // administrator changes who can sign in or what they may do.
+      let proofToken: string | undefined
+      if (isUpdate && currentRow) {
+        if (payload.password || payload.admin_permissions) {
+          const proof = await requestVerification({
+            scope: 'admin.user.update',
+            context: { user_id: currentRow.id },
+            title: t('Verify to update user credentials'),
+            description: t(
+              'Confirm your identity before changing the account {{username}}.',
+              { username: currentRow.username }
+            ),
+          })
+          if (!proof) return
+          proofToken = proof.proof_token
+        }
+      } else if ((payload.role ?? 0) >= ROLE.ADMIN) {
+        const proof = await requestVerification({
+          scope: 'admin.user.create',
+          context: { role: payload.role ?? ROLE.ADMIN },
+          title: t('Verify to create administrator'),
+          description: t(
+            'Confirm your identity before creating an administrator account.'
+          ),
+        })
+        if (!proof) return
+        proofToken = proof.proof_token
+      }
       const result = isUpdate
-        ? await updateUser(payload as typeof payload & { id: number })
-        : await createUser(payload)
+        ? await updateUser(
+            payload as typeof payload & { id: number },
+            proofToken
+          )
+        : await createUser(payload, proofToken)
 
       if (result.success) {
         toast.success(
@@ -188,15 +298,13 @@ export function UsersMutateDrawer({
         onOpenChange(false)
         triggerRefresh()
       } else {
-        toast.error(
-          result.message ||
-            (isUpdate
-              ? t(ERROR_MESSAGES.UPDATE_FAILED)
-              : t(ERROR_MESSAGES.CREATE_FAILED))
-        )
+        handleServerError(result, t(ERROR_MESSAGES.CREATE_FAILED))
       }
-    } catch (_error) {
-      toast.error(t(ERROR_MESSAGES.UNEXPECTED))
+    } catch (error) {
+      handleServerError(
+        AuthOperationError.from(error),
+        t(ERROR_MESSAGES.UNEXPECTED)
+      )
     } finally {
       setIsSubmitting(false)
     }
@@ -204,11 +312,22 @@ export function UsersMutateDrawer({
 
   const refreshUserData = async () => {
     if (!currentRow) return
-    const result = await getUser(currentRow.id)
-    if (result.success && result.data) {
-      form.reset(transformUserToFormDefaults(result.data))
+    try {
+      const result = requireServerSuccess(await getUser(currentRow.id))
+      if (result.success && result.data) {
+        loadedPermissions.current = result.data.admin_permissions
+        setWalletUser(result.data)
+        form.reset(transformUserToFormDefaults(result.data))
+      }
+      triggerRefresh()
+    } catch (error) {
+      handleServerError(error, t('Failed to load'))
     }
-    triggerRefresh()
+  }
+
+  const openQuotaDialog = (currency: 'USD' | 'CNY') => {
+    setQuotaDialogCurrency(currency)
+    setQuotaDialogOpen(true)
   }
 
   return (
@@ -227,12 +346,26 @@ export function UsersMutateDrawer({
         >
           <SheetHeader className={sideDrawerHeaderClassName()}>
             <SheetTitle>
-              {isUpdate ? t('Update') : t('Create')} {t('User')}
+              {isUpdate
+                ? accountKind === 'staff'
+                  ? '编辑管理员'
+                  : accountKind === 'customer'
+                    ? '编辑注册用户'
+                    : `${t('Update')} ${t('User')}`
+                : accountKind === 'staff'
+                  ? '创建管理员'
+                  : accountKind === 'customer'
+                    ? '创建注册用户'
+                    : `${t('Create')} ${t('User')}`}
             </SheetTitle>
             <SheetDescription>
               {isUpdate
                 ? t('Update the user by providing necessary info.')
-                : t('Add a new user by providing necessary info.')}
+                : accountKind === 'staff'
+                  ? '创建后台管理员账号，并绑定管理角色以控制可见菜单。'
+                  : accountKind === 'customer'
+                    ? '创建前台注册用户（普通用户），不可直接赋予后台权限。'
+                    : t('Add a new user by providing necessary info.')}
             </SheetDescription>
           </SheetHeader>
           <Form {...form}>
@@ -265,7 +398,7 @@ export function UsersMutateDrawer({
                   )}
                 />
 
-                {!isUpdate && (
+                {!isUpdate && !lockRoleOnCreate ? (
                   <FormField
                     control={form.control}
                     name='role'
@@ -278,7 +411,8 @@ export function UsersMutateDrawer({
                             { value: '10', label: t('Admin') },
                           ]}
                           onValueChange={(value) =>
-                            value !== null && field.onChange(parseInt(value))
+                            value !== null &&
+                            field.onChange(Number.parseInt(value))
                           }
                           value={String(field.value)}
                         >
@@ -303,7 +437,63 @@ export function UsersMutateDrawer({
                       </FormItem>
                     )}
                   />
-                )}
+                ) : null}
+
+                {!isUpdate && lockRoleOnCreate ? (
+                  <div className='space-y-1.5'>
+                    <Label>{t('Role')}</Label>
+                    <p className='text-muted-foreground text-sm'>
+                      {accountKind === 'staff'
+                        ? '管理员（后台账号）'
+                        : '普通用户（注册用户）'}
+                    </p>
+                  </div>
+                ) : null}
+
+                {targetIsAdmin ? (
+                  <FormField
+                    control={form.control}
+                    name='admin_role_id'
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>管理角色</FormLabel>
+                        <Select
+                          items={(adminRolesQuery.data ?? []).map((r) => ({
+                            value: String(r.id),
+                            label: r.name,
+                          }))}
+                          onValueChange={(value) =>
+                            field.onChange(
+                              value ? Number.parseInt(value, 10) : null
+                            )
+                          }
+                          value={
+                            field.value != null ? String(field.value) : undefined
+                          }
+                        >
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder='选择管理角色（勾选菜单）' />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent alignItemWithTrigger={false}>
+                            <SelectGroup>
+                              {(adminRolesQuery.data ?? []).map((r) => (
+                                <SelectItem key={r.id} value={String(r.id)}>
+                                  {r.name}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                        <FormDescription>
+                          可见菜单由管理角色决定；创建渠道等细粒度能力在下方「管理员权限」中单独勾选（仅 Root 可改）
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ) : null}
 
                 <FormField
                   control={form.control}
@@ -325,31 +515,33 @@ export function UsersMutateDrawer({
                   )}
                 />
 
-                <FormField
-                  control={form.control}
-                  name='password'
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Password')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          type='password'
-                          placeholder={
-                            isUpdate
-                              ? t('Leave empty to keep unchanged')
-                              : t('Enter password (8-20 characters)')
-                          }
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                {canChangePassword ? (
+                  <FormField
+                    control={form.control}
+                    name='password'
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('Password')}</FormLabel>
+                        <FormControl>
+                          <Input
+                            {...field}
+                            type='password'
+                            placeholder={
+                              isUpdate
+                                ? t('Leave empty to keep unchanged')
+                                : t('Enter password (8–128 characters)')
+                            }
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ) : null}
               </SideDrawerSection>
 
-              {/* Group & Quota Settings (Update only) */}
-              {isUpdate && (
+              {/* Group & Quota：仅对可调用 API 的账号展示；管理员账号不需要 */}
+              {isUpdate && accountKind !== 'staff' && (
                 <SideDrawerSection>
                   <h3 className='text-sm font-medium'>{t('Group & Quota')}</h3>
 
@@ -359,75 +551,98 @@ export function UsersMutateDrawer({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>{t('Group')}</FormLabel>
-                        <Select
-                          items={[
-                            ...groups.map((group) => ({
+                        <FormControl>
+                          <Combobox
+                            options={groups.map((group) => ({
                               value: group,
                               label: group,
-                            })),
-                          ]}
-                          onValueChange={field.onChange}
-                          value={field.value}
-                        >
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder={t('Select a group')} />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent alignItemWithTrigger={false}>
-                            <SelectGroup>
-                              {groups.map((group) => (
-                                <SelectItem key={group} value={group}>
-                                  {group}
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
+                            }))}
+                            onValueChange={field.onChange}
+                            value={field.value}
+                            className='w-full'
+                            placeholder={t('Select a group')}
+                          />
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
+
+                  <div className='space-y-3'>
+                    <div className='space-y-1.5'>
+                      <Label>美元钱包剩余</Label>
+                      <div className='flex gap-2'>
+                        <Input
+                          value={formatNativeWalletQuota(
+                            walletUser?.quota ?? 0,
+                            'USD'
+                          )}
+                          readOnly
+                          className='flex-1 font-mono'
+                        />
+                        <Button
+                          type='button'
+                          variant='outline'
+                          onClick={() => openQuotaDialog('USD')}
+                        >
+                          <Pencil className='mr-1 h-4 w-4' />
+                          {t('Adjust Quota')}
+                        </Button>
+                      </div>
+                      <p className='text-muted-foreground text-xs'>
+                        按美元原币展示与调整，不换汇
+                      </p>
+                    </div>
+                    <div className='space-y-1.5'>
+                      <Label>人民币钱包剩余</Label>
+                      <div className='flex gap-2'>
+                        <Input
+                          value={formatNativeWalletQuota(
+                            walletUser?.quota_cny ?? 0,
+                            'CNY'
+                          )}
+                          readOnly
+                          className='flex-1 font-mono'
+                        />
+                        <Button
+                          type='button'
+                          variant='outline'
+                          onClick={() => openQuotaDialog('CNY')}
+                        >
+                          <Pencil className='mr-1 h-4 w-4' />
+                          {t('Adjust Quota')}
+                        </Button>
+                      </div>
+                      <p className='text-muted-foreground text-xs'>
+                        按人民币原币展示与调整，不换汇
+                      </p>
+                    </div>
+                  </div>
 
                   <FormField
                     control={form.control}
-                    name='quota_dollars'
+                    name='remark'
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>
-                          {t('Remaining Quota ({{currency}})', {
-                            currency: currencyLabel,
-                          })}
-                        </FormLabel>
-                        <div className='flex gap-2'>
-                          <FormControl>
-                            <Input
-                              value={
-                                tokensOnly
-                                  ? String(field.value || 0)
-                                  : (field.value || 0).toFixed(6)
-                              }
-                              readOnly
-                              className='flex-1'
-                            />
-                          </FormControl>
-                          <Button
-                            type='button'
-                            variant='outline'
-                            onClick={() => setQuotaDialogOpen(true)}
-                          >
-                            <Pencil className='mr-1 h-4 w-4' />
-                            {t('Adjust Quota')}
-                          </Button>
-                        </div>
-                        <FormDescription>
-                          {formatQuota(parseQuotaFromDollars(field.value || 0))}
-                        </FormDescription>
+                        <FormLabel>{t('Remark')}</FormLabel>
+                        <FormControl>
+                          <Textarea
+                            {...field}
+                            placeholder={t(
+                              'Admin notes (only visible to admins)'
+                            )}
+                            rows={3}
+                          />
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
+                </SideDrawerSection>
+              )}
 
+              {isUpdate && accountKind === 'staff' && (
+                <SideDrawerSection>
                   <FormField
                     control={form.control}
                     name='remark'
@@ -472,52 +687,11 @@ export function UsersMutateDrawer({
                         )
                         return (
                           <FormItem>
-                            <div className='space-y-3'>
-                              {permissionCatalog.resources.map((resource) => (
-                                <div
-                                  key={resource.resource}
-                                  className='space-y-2 rounded-md border p-3'
-                                >
-                                  <div className='text-sm font-medium'>
-                                    {t(resource.label_key)}
-                                  </div>
-                                  <div className='space-y-2'>
-                                    {resource.actions.map((option) => (
-                                      <label
-                                        key={option.action}
-                                        className='flex items-start gap-3'
-                                      >
-                                        <Checkbox
-                                          checked={
-                                            selected[resource.resource]?.[
-                                              option.action
-                                            ] === true
-                                          }
-                                          onCheckedChange={(checked) => {
-                                            field.onChange({
-                                              ...selected,
-                                              [resource.resource]: {
-                                                ...selected[resource.resource],
-                                                [option.action]:
-                                                  checked === true,
-                                              },
-                                            })
-                                          }}
-                                        />
-                                        <span className='flex flex-col gap-1'>
-                                          <span className='text-sm font-medium'>
-                                            {t(option.label_key)}
-                                          </span>
-                                          <span className='text-muted-foreground text-xs'>
-                                            {t(option.description_key)}
-                                          </span>
-                                        </span>
-                                      </label>
-                                    ))}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
+                            <PermissionMatrix
+                              resources={permissionCatalog.resources}
+                              value={selected}
+                              onChange={field.onChange}
+                            />
                             <FormMessage />
                           </FormItem>
                         )
@@ -549,7 +723,7 @@ export function UsersMutateDrawer({
                   </h3>
                   <p className='text-muted-foreground text-xs'>
                     {t(
-                      'Third-party account bindings (read-only, managed by user in profile settings)'
+                      'Third-party account bindings (read-only, managed by user in Security & Access)'
                     )}
                   </p>
 
@@ -585,12 +759,17 @@ export function UsersMutateDrawer({
       </Sheet>
 
       {/* Adjust Quota Dialog */}
-      {currentRow && (
+      {currentRow && accountKind !== 'staff' && (
         <UserQuotaDialog
           open={quotaDialogOpen}
           onOpenChange={setQuotaDialogOpen}
           userId={currentRow.id}
-          currentQuota={parseQuotaFromDollars(currentQuotaRaw || 0)}
+          currency={quotaDialogCurrency}
+          currentQuota={
+            quotaDialogCurrency === 'CNY'
+              ? (walletUser?.quota_cny ?? 0)
+              : (walletUser?.quota ?? 0)
+          }
           onSuccess={refreshUserData}
         />
       )}

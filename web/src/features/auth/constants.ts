@@ -23,34 +23,54 @@ import { z } from 'zod'
 // ============================================================================
 
 export const loginFormSchema = z.object({
-  username: z.string().min(1, 'Please enter your username or email'),
-  password: z.string().min(1, 'Please enter your password'),
+  username: z.string().min(1, '请输入用户名或邮箱'),
+  password: z.string().min(1, '请输入密码'),
+  captcha: z.string().trim().min(1, '请输入图形验证码'),
 })
 
 export const registerFormSchema = z
   .object({
-    username: z.string().min(1, 'Please enter your username'),
-    email: z.string().optional(),
-    password: z
+    username: z
       .string()
-      .min(1, 'Please enter your password')
-      .min(8, 'Password must be between 8 and 20 characters')
-      .max(20, 'Password must be at most 20 characters long'),
-    confirmPassword: z.string().min(1, 'Please confirm your password'),
+      .trim()
+      .min(1, '请输入用户名')
+      .max(20, '用户名不能超过 20 个字符'),
+    displayName: z
+      .string()
+      .trim()
+      .min(1, '请输入名称')
+      .max(20, '名称不能超过 20 个字符'),
+    email: z
+      .string()
+      .trim()
+      .min(1, '请输入邮箱')
+      .email('请输入有效的邮箱地址'),
+    password: z.string().refine((password) => {
+      const length = [...password].length
+      if (length < 8 || length > 128) return false
+      return (
+        /[a-z]/.test(password) &&
+        /[A-Z]/.test(password) &&
+        /\d/.test(password) &&
+        /[^A-Za-z0-9]/.test(password)
+      )
+    }, '密码需包含大小写字母、数字和特殊符号，长度 8–128 位'),
+    confirmPassword: z.string().min(1, '请再次输入密码'),
+    verificationCode: z.string().trim().min(1, '请输入邮箱验证码'),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords don't match.",
+    message: '两次输入的密码不一致',
     path: ['confirmPassword'],
   })
 
 export const forgotPasswordFormSchema = z.object({
   email: z.string().email({
-    message: 'Please enter a valid email address',
+    message: '请输入有效的邮箱地址',
   }),
 })
 
 export const otpFormSchema = z.object({
-  otp: z.string().min(1, 'Please enter a code.'),
+  otp: z.string().min(1, '请输入验证码'),
 })
 
 // ============================================================================
@@ -75,6 +95,6 @@ export const PASSWORD_RESET_COUNTDOWN = 30 // seconds
 // OAuth Constants
 // ============================================================================
 
-export const OAUTH_BIND_CALLBACK_MESSAGE = 'oauth:binding:callback'
-export const OAUTH_BIND_RESULT_MESSAGE = 'oauth:binding:result'
+export const OAUTH_POPUP_CALLBACK_MESSAGE = 'oauth:popup:callback'
+export const OAUTH_POPUP_RESULT_MESSAGE = 'oauth:popup:result'
 export const TELEGRAM_BIND_RESULT_MESSAGE = 'telegram:binding:result'
